@@ -132,11 +132,61 @@ export function navTree(t: KbTree): KbNavTree {
   }));
 }
 
-export const kbHref = {
-  home: "/knowledge-base",
-  category: (catId: string) => `/knowledge-base/${catId}`,
-  chapter: (catId: string, chId: string) => `/knowledge-base/${catId}/${chId}`,
-  lesson: (lessonId: string) => `/knowledge-base/lesson/${lessonId}`,
-  edit: (lessonId: string) => `/knowledge-base/lesson/${lessonId}/edit`,
-  admin: "/knowledge-base/admin",
-};
+export { kbHref } from "@/lib/kb-href";
+
+// ---- corpus (Da Vinci retrieval) -------------------------------------------
+
+export interface KbDoc {
+  id: string;
+  title: string;
+  chapter: string;
+  category: string;
+  /** Lesson body as plain text: markup, scripts and embeds stripped. */
+  text: string;
+}
+
+/** HTML lesson bodies reduced to the words, which is all retrieval and the model need. */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<\/(p|div|li|h[1-6]|tr|br)>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * Every lesson's text in one call, for search. Cached for the request; the course changes rarely
+ * and this is read on every Da Vinci question.
+ */
+export const getKbCorpus = cache(async (): Promise<KbDoc[]> => {
+  const tree = await getKbTree();
+  if (!tree.configured) return [];
+  const chapter = new Map(tree.chapters.map((c) => [c.id, c]));
+  const category = new Map(tree.categories.map((c) => [c.id, c]));
+  const label = (chapterId: string) => {
+    const ch = chapter.get(chapterId);
+    const cat = ch ? category.get(ch.category_id) : undefined;
+    return { chapter: ch?.title ?? "", category: cat?.title ?? "" };
+  };
+
+  if (contentViaEdge()) {
+    const rows = await edge<{ id: string; chapter_id: string; title: string; content: string }[]>("view=corpus");
+    if (rows) return rows.map((r) => ({ id: r.id, title: r.title, ...label(r.chapter_id), text: htmlToText(r.content ?? "") }));
+    // An older edge deployment without the corpus view: fall back to the titles, which still
+    // retrieve usefully, rather than failing the whole feature.
+    return tree.lessons.map((l) => ({ id: l.id, title: l.title, ...label(l.chapter_id), text: "" }));
+  }
+
+  const sb = await supabaseServer();
+  const { data } = await sb.from("kb_lessons").select("id,chapter_id,title,content");
+  return (data ?? []).map((l) => ({ id: l.id, title: l.title, ...label(l.chapter_id), text: htmlToText(l.content ?? "") }));
+});

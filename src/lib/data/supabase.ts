@@ -11,6 +11,7 @@ import type {
   CreativeTask,
   DailyBusinessMetrics,
   DailySupportMetrics,
+  DaVinciThread,
   IntegrationStatus,
   InventoryPosition,
   Membership,
@@ -18,14 +19,16 @@ import type {
   OpexLine,
   Product,
   Sku,
+  SpendActual,
   SpendPlan,
+  SpendState,
   Supplier,
   Tenant,
   Upsell,
   WbrReport,
 } from "@/lib/types";
 import { emptyBrandBook } from "./demo";
-import { emptyWbrState, emptyRoadmapState } from "@/lib/types";
+import { emptyWbrState, emptyRoadmapState, emptySpendState } from "@/lib/types";
 import type { ForecastInputs } from "@/lib/calc/forecast";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -266,6 +269,47 @@ export class SupabaseSource implements DataSource {
   }
   async saveWbrState(tenantId: string, state: WbrState) {
     await this.q(this.db.from("wbr_state").upsert({ tenant_id: tenantId, data: state, updated_at: new Date().toISOString() }));
+  }
+
+  async spendActuals(tenantId: string, fromDate: string): Promise<SpendActual[]> {
+    const rows = await this.q<Row[]>(this.db.from("spend_actuals").select("date,line_id,spend,nc_revenue,note").eq("tenant_id", tenantId).gte("date", fromDate).order("date"));
+    return rows.map((r) => ({ date: r.date, lineId: r.line_id, spend: r.spend == null ? null : num(r.spend), ncRevenue: r.nc_revenue == null ? null : num(r.nc_revenue), note: r.note ?? null }));
+  }
+  async saveSpendActuals(tenantId: string, rows: SpendActual[]) {
+    if (!rows.length) return;
+    // A row with nothing left in it is deleted rather than stored as a row of nulls, so "no
+    // figure entered" and "entered as zero" stay distinguishable everywhere downstream.
+    const empty = rows.filter((r) => r.spend == null && r.ncRevenue == null && !r.note);
+    const kept = rows.filter((r) => !(r.spend == null && r.ncRevenue == null && !r.note));
+    for (const r of empty) {
+      await this.q(this.db.from("spend_actuals").delete().eq("tenant_id", tenantId).eq("date", r.date).eq("line_id", r.lineId));
+    }
+    if (kept.length) {
+      await this.q(
+        this.db.from("spend_actuals").upsert(
+          kept.map((r) => ({ tenant_id: tenantId, date: r.date, line_id: r.lineId, spend: r.spend, nc_revenue: r.ncRevenue, note: r.note ?? null, updated_at: new Date().toISOString() })),
+          { onConflict: "tenant_id,date,line_id" },
+        ),
+      );
+    }
+  }
+  async spendState(tenantId: string): Promise<SpendState> {
+    const rows = await this.q<Row[]>(this.db.from("spend_state").select("data").eq("tenant_id", tenantId).limit(1));
+    return rows[0] ? { ...emptySpendState(), ...(rows[0].data as Partial<SpendState>) } : emptySpendState();
+  }
+  async saveSpendState(tenantId: string, state: SpendState) {
+    await this.q(this.db.from("spend_state").upsert({ tenant_id: tenantId, data: state, updated_at: new Date().toISOString() }));
+  }
+
+  async davinciThreads(tenantId: string, userId: string): Promise<DaVinciThread[]> {
+    const rows = await this.q<Row[]>(this.db.from("davinci_threads").select("id,title,messages,updated_at").eq("tenant_id", tenantId).eq("user_id", userId).order("updated_at", { ascending: false }).limit(50));
+    return rows.map((r) => ({ id: r.id, title: r.title, messages: r.messages ?? [], updatedAt: r.updated_at }));
+  }
+  async saveDavinciThread(tenantId: string, userId: string, thread: DaVinciThread) {
+    await this.q(this.db.from("davinci_threads").upsert({ id: thread.id, tenant_id: tenantId, user_id: userId, title: thread.title, messages: thread.messages, updated_at: new Date().toISOString() }));
+  }
+  async deleteDavinciThread(tenantId: string, userId: string, id: string) {
+    await this.q(this.db.from("davinci_threads").delete().eq("id", id).eq("tenant_id", tenantId).eq("user_id", userId));
   }
 
   async notes(tenantId: string): Promise<CoachNote[]> {

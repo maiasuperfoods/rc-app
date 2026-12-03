@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // Knowledge Base API for server-to-server use by the RC app (both the app and the standalone course site).
 // Auth: header x-kb-token whose sha256 is listed in kb_access_tokens. The app decides who may call writes.
 // GET  ?view=tree           -> categories, chapters, lesson index (no content)
+// GET  ?view=corpus         -> every lesson's id, chapter, title and body text, for course search
 // GET  ?view=sign&path=...  -> short-lived link for a display image (categories/, lesson-images/)
 // GET  ?view=lesson&id=...  -> one lesson with content and a signed video URL (plus its raw fields for editing)
 // POST {action, ...}        -> course editing (see postAction)
@@ -186,6 +187,13 @@ Deno.serve(async (req) => {
       if (path.includes("..") || !/^(categories|lesson-images)\/[\w.-]+$/.test(path)) return bad("not allowed", 403);
       const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 300);
       return error || !data ? bad("not found", 404) : Response.json({ url: data.signedUrl });
+    }
+    if (view === "corpus") {
+      // Every lesson's text in one call, for the app's course search. Bodies only — no media is
+      // signed here, because nothing that reads the corpus plays a video.
+      const { data, error } = await sb.from("kb_lessons").select("id,chapter_id,title,content").order("order");
+      if (error) return bad(error.message, 500);
+      return Response.json(data ?? [], { headers: { "cache-control": "private, max-age=300" } });
     }
     if (view === "lesson") {
       const id = u.searchParams.get("id") ?? "";

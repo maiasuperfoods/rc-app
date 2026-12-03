@@ -354,3 +354,41 @@ export interface RoadmapState {
   reopened: Record<string, true>; // phase id → a phase the starting point skipped, opened anyway
 }
 export const emptyRoadmapState = (): RoadmapState => ({ start: null, done: {}, skipped: {}, reopened: {} });
+
+// ---- Daily spend tracker ---------------------------------------------------
+
+/** What a brand actually spent on one line on one day, and the new-customer revenue it produced. */
+export interface SpendActual {
+  date: string; // ISO date
+  lineId: string;
+  spend: number | null;
+  ncRevenue: number | null;
+  note?: string | null;
+}
+
+/**
+ * The few tracker settings that are the student's own rather than the forecast's: a target
+ * NC-ROAS per line where they have overridden the model, and how far a day's spend may sit from
+ * target before it stops counting as on plan.
+ */
+export interface SpendState {
+  targetRoas: Record<string, number>; // line id → the student's own target, overriding the forecast
+  tolerance: number; // 0.1 = within ±10% of target spend is on plan
+}
+export const emptySpendState = (): SpendState => ({ targetRoas: {}, tolerance: 0.1 });
+
+// ---- Da Vinci --------------------------------------------------------------
+
+export interface DaVinciMessage {
+  role: "user" | "assistant";
+  content: string;
+  at: string;
+  /** Lessons the answer drew on, so the student can go and watch them. */
+  sources?: { id: string; title: string }[];
+}
+export interface DaVinciThread {
+  id: string;
+  title: string;
+  messages: DaVinciMessage[];
+  updatedAt: string;
+}

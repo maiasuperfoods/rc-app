@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Boxes, Calculator, CalendarCheck, Handshake, Home, LineChart, Map, Phone, Plug, Sparkles, Users, KeyRound, BadgeDollarSign } from "lucide-react";
+import { BookOpen, Boxes, Calculator, CalendarCheck, Compass, Handshake, Home, LineChart, Map, Phone, Plug, Sparkles, Users, Wallet, KeyRound, BadgeDollarSign } from "lucide-react";
 
 const studentLinks = [
   { href: "/", label: "Home", icon: Home },
@@ -11,8 +11,10 @@ const studentLinks = [
   { href: "/unit-economics", label: "Unit Economics", icon: Calculator },
   { href: "/wbr", label: "Weekly Review", icon: CalendarCheck },
   { href: "/forecast", label: "Forecast", icon: LineChart },
+  { href: "/spend", label: "Daily Spend", icon: Wallet },
   { href: "/inventory", label: "Inventory", icon: Boxes },
   { href: "/creative", label: "Creative", icon: Sparkles },
+  { href: "/da-vinci", label: "Da Vinci", icon: Compass },
   { href: "/integrations", label: "Connections", icon: Plug },
 ];
 

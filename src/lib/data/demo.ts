@@ -1,6 +1,6 @@
 import type { DataSource, SessionUser } from "./source";
-import type { BrandBook, CoachNote, CostInputs, Membership, Offer, OpexLine, Sku, SpendPlan, Supplier, Tenant, Upsell, WbrReport, WbrState, RoadmapState } from "@/lib/types";
-import { emptyWbrState, emptyRoadmapState } from "@/lib/types";
+import type { BrandBook, CoachNote, CostInputs, DaVinciThread, Membership, Offer, OpexLine, Sku, SpendActual, SpendPlan, SpendState, Supplier, Tenant, Upsell, WbrReport, WbrState, RoadmapState } from "@/lib/types";
+import { emptyWbrState, emptyRoadmapState, emptySpendState } from "@/lib/types";
 import * as D from "@/lib/demo/data";
 import type { ForecastInputs } from "@/lib/calc/forecast";
 
@@ -21,6 +21,9 @@ type Store = {
   forecasts: Record<string, ForecastInputs>;
   wbrState: Record<string, WbrState>;
   roadmap: Record<string, RoadmapState>;
+  spendActuals: Record<string, SpendActual[]>;
+  spendState: Record<string, SpendState>;
+  davinci: Record<string, DaVinciThread[]>;
 };
 const g = globalThis as unknown as { __rcDemoStore?: Store };
 function store(): Store {
@@ -40,6 +43,9 @@ function store(): Store {
       forecasts: structuredClone(D.demoForecasts),
       wbrState: {},
       roadmap: {},
+      spendActuals: {},
+      spendState: {},
+      davinci: {},
     };
   }
   return g.__rcDemoStore;
@@ -221,6 +227,35 @@ export class DemoSource implements DataSource {
   }
   async saveRoadmapState(tenantId: string, state: RoadmapState) {
     store().roadmap[tenantId] = state;
+  }
+
+  async spendActuals(tenantId: string, fromDate: string): Promise<SpendActual[]> {
+    return (store().spendActuals[tenantId] ?? []).filter((r) => r.date >= fromDate);
+  }
+  async saveSpendActuals(tenantId: string, rows: SpendActual[]) {
+    const all = store().spendActuals[tenantId] ?? [];
+    const key = (r: SpendActual) => `${r.lineId}|${r.date}`;
+    const incoming = new Map(rows.map((r) => [key(r), r]));
+    const kept = all.filter((r) => !incoming.has(key(r)));
+    const added = rows.filter((r) => !(r.spend == null && r.ncRevenue == null && !r.note));
+    store().spendActuals[tenantId] = [...kept, ...added].sort((a, b) => a.date.localeCompare(b.date));
+  }
+  async spendState(tenantId: string): Promise<SpendState> {
+    return store().spendState[tenantId] ?? emptySpendState();
+  }
+  async saveSpendState(tenantId: string, state: SpendState) {
+    store().spendState[tenantId] = state;
+  }
+
+  async davinciThreads(tenantId: string): Promise<DaVinciThread[]> {
+    return store().davinci[tenantId] ?? [];
+  }
+  async saveDavinciThread(tenantId: string, _userId: string, thread: DaVinciThread) {
+    const all = (store().davinci[tenantId] ?? []).filter((t) => t.id !== thread.id);
+    store().davinci[tenantId] = [thread, ...all];
+  }
+  async deleteDavinciThread(tenantId: string, _userId: string, id: string) {
+    store().davinci[tenantId] = (store().davinci[tenantId] ?? []).filter((t) => t.id !== id);
   }
 
   async notes(tenantId: string) {

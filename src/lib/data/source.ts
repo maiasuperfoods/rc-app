@@ -10,6 +10,9 @@ import type {
   CreativeTask,
   DailyBusinessMetrics,
   DailySupportMetrics,
+  DaVinciThread,
+  SpendActual,
+  SpendState,
   IntegrationStatus,
   InventoryPosition,
   Membership,
@@ -93,6 +96,17 @@ export interface DataSource {
   saveWbrState(tenantId: string, state: WbrState): Promise<void>;
   roadmapState(tenantId: string): Promise<RoadmapState>;
   saveRoadmapState(tenantId: string, state: RoadmapState): Promise<void>;
+
+  // daily spend tracker
+  spendActuals(tenantId: string, fromDate: string): Promise<SpendActual[]>;
+  saveSpendActuals(tenantId: string, rows: SpendActual[]): Promise<void>;
+  spendState(tenantId: string): Promise<SpendState>;
+  saveSpendState(tenantId: string, state: SpendState): Promise<void>;
+
+  // Da Vinci (per person, not per brand)
+  davinciThreads(tenantId: string, userId: string): Promise<DaVinciThread[]>;
+  saveDavinciThread(tenantId: string, userId: string, thread: DaVinciThread): Promise<void>;
+  deleteDavinciThread(tenantId: string, userId: string, id: string): Promise<void>;
 
   // coach notes
   notes(tenantId: string): Promise<CoachNote[]>;
