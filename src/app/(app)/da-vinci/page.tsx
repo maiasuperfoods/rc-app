@@ -6,6 +6,9 @@ import { DaVinciChat } from "./chat";
 
 export const metadata = { title: "Da Vinci" };
 
+// Retrieval plus a web search plus a long answer runs well past the platform default.
+export const maxDuration = 60;
+
 export default async function DaVinciPage() {
   const ctx = await getContext({ requireTenant: true });
   const threads = await ctx.db.davinciThreads(ctx.tenant!.id, ctx.user.id);

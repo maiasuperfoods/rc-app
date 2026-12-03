@@ -11,7 +11,7 @@ const studentLinks = [
   { href: "/unit-economics", label: "Unit Economics", icon: Calculator },
   { href: "/wbr", label: "Weekly Review", icon: CalendarCheck },
   { href: "/forecast", label: "Forecast", icon: LineChart },
-  { href: "/spend", label: "Daily Spend", icon: Wallet },
+  { href: "/spend", label: "Spending Tracker", icon: Wallet },
   { href: "/inventory", label: "Inventory", icon: Boxes },
   { href: "/creative", label: "Creative", icon: Sparkles },
   { href: "/da-vinci", label: "Da Vinci", icon: Compass },

@@ -41,9 +41,9 @@ export async function askDaVinci(threadId: string | null, question: string): Pro
   const res = await answer({ question: q, history: thread.messages.slice(0, -1), stage: ctx.tenant!.stage });
   thread.messages = [
     ...thread.messages,
-    res
-      ? { role: "assistant" as const, content: res.text, at: new Date().toISOString(), sources: res.sources }
-      : { role: "assistant" as const, content: "I couldn't reach the model just now. Ask me again in a moment.", at: new Date().toISOString() },
+    res.answer
+      ? { role: "assistant" as const, content: res.answer.text, at: new Date().toISOString(), sources: res.answer.sources }
+      : { role: "assistant" as const, content: res.error, at: new Date().toISOString() },
   ];
   thread.updatedAt = new Date().toISOString();
   if (!existing) thread.title = titleFor(q);

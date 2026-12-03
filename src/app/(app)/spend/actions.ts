@@ -50,8 +50,8 @@ export async function askCopilot(request: string, history: { role: "user" | "ass
   const c = await copilotContext();
   if (!c) return { text: "Set up your forecast first — I read your plan from it.", proposals: [] };
   const res = await proposeSpendChanges({ request, inputs: c.inputs, result: c.result, tracker: c.tracker, today: c.today, history });
-  if (!res) return { text: "I couldn't reach the model just now. Your numbers are untouched — try again in a moment.", proposals: [] };
-  return res;
+  if (!res.result) return { text: `${res.error} Your numbers are untouched.`, proposals: [] };
+  return res.result;
 }
 
 /**

@@ -175,11 +175,11 @@ export interface DaVinciAnswer {
 }
 
 /**
- * Answers one question in the context of a thread. Returns null when the model is unreachable,
- * which the caller turns into a visible, honest message rather than a broken page.
+ * Answers one question in the context of a thread. On failure it hands back the reason rather
+ * than nothing, so the student is told what went wrong instead of being left to guess.
  */
-export async function answer(args: { question: string; history: DaVinciMessage[]; stage?: string | null }): Promise<DaVinciAnswer | null> {
-  if (!hasAnthropic()) return null;
+export async function answer(args: { question: string; history: DaVinciMessage[]; stage?: string | null }): Promise<{ answer: DaVinciAnswer; error?: undefined } | { answer?: undefined; error: string }> {
+  if (!hasAnthropic()) return { error: "No AI key is configured on this app yet." };
   const corpus = await getKbCorpus();
   const hits = retrieve(corpus, args.question);
 
@@ -193,6 +193,7 @@ export async function answer(args: { question: string; history: DaVinciMessage[]
   const history = args.history.slice(-8).map((m) => ({ role: m.role, content: m.content }));
 
   const res = await ask({
+    label: "davinci",
     system: SYSTEM,
     maxTokens: 1600,
     tools: [webSearchTool(4)],
@@ -204,11 +205,13 @@ export async function answer(args: { question: string; history: DaVinciMessage[]
       },
     ],
   });
-  if (!res) return null;
+  if (res.error) return { error: res.error.human };
 
   return {
-    text: scrub(res.text),
-    sources: hits.filter((h) => h.score >= 6).map((h) => ({ id: h.id, title: scrub(h.title) })),
+    answer: {
+      text: scrub(res.reply.text),
+      sources: hits.filter((h) => h.score >= 6).map((h) => ({ id: h.id, title: scrub(h.title) })),
+    },
   };
 }
 

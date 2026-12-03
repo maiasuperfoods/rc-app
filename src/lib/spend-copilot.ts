@@ -238,9 +238,10 @@ export async function proposeSpendChanges(args: {
   tracker: Tracker;
   today: string;
   history?: { role: "user" | "assistant"; content: string }[];
-}): Promise<CopilotResult | null> {
-  if (!hasAnthropic()) return null;
+}): Promise<{ result: CopilotResult; error?: undefined } | { result?: undefined; error: string }> {
+  if (!hasAnthropic()) return { error: "No AI key is configured on this app yet." };
   const res = await ask({
+    label: "spend-copilot",
     system: SYSTEM,
     maxTokens: 1200,
     tools: TOOLS,
@@ -249,14 +250,14 @@ export async function proposeSpendChanges(args: {
       { role: "user" as const, content: `FACTS:\n${facts(args.inputs, args.result, args.tracker, args.today)}\n\nREQUEST: ${args.request}` },
     ],
   });
-  if (!res) return null;
+  if (res.error) return { error: res.error.human };
 
   const ids = new Set(args.inputs.lines.map((l) => l.id));
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
   const date = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 
   const ops: Op[] = [];
-  for (const t of res.toolUses) {
+  for (const t of res.reply.toolUses) {
     const i = t.input;
     const lineId = typeof i.line_id === "string" ? i.line_id : "";
     if (t.name !== "set_tolerance" && !ids.has(lineId)) continue; // a line the model invented
@@ -304,5 +305,5 @@ export async function proposeSpendChanges(args: {
     }
   }
 
-  return { text: res.text, proposals: ops.map((op) => ({ op, summary: describe(op, args.inputs) })) };
+  return { result: { text: res.reply.text, proposals: ops.map((op) => ({ op, summary: describe(op, args.inputs) })) } };
 }

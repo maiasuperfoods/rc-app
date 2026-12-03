@@ -24,6 +24,27 @@ export interface Reply {
   stoppedForTool: boolean;
 }
 
+/**
+ * Why a call failed, in a sentence safe to show anyone. A silent failure in an AI feature is
+ * miserable to diagnose from the outside — "it isn't working" could be a bad key, an exhausted
+ * budget or a dropped connection, and they need completely different fixes — so every caller
+ * gets something specific to pass on, and the detail goes to the server log.
+ */
+export interface AskError {
+  status?: number;
+  human: string;
+}
+export type AskResult = { reply: Reply; error?: undefined } | { reply?: undefined; error: AskError };
+
+function humanise(status: number | undefined, body: string): string {
+  if (status === 401 || status === 403) return "The AI key on this app was rejected. Someone with access to the server settings needs to check it.";
+  if (status === 429) return "The AI account is rate limited or out of credit right now.";
+  if (status === 404) return "The configured AI model doesn't exist. Check ANTHROPIC_MODEL on the server.";
+  if (status === 400) return `The request was rejected${body ? `: ${body.slice(0, 140)}` : "."}`;
+  if (status && status >= 500) return "The AI service is having trouble. Try again shortly.";
+  return "The AI service couldn't be reached. Try again shortly.";
+}
+
 export const hasAnthropic = () => Boolean(process.env.ANTHROPIC_API_KEY);
 const MODEL = () => process.env.ANTHROPIC_MODEL ?? "claude-sonnet-4-5";
 
@@ -53,18 +74,20 @@ async function post(body: Record<string, unknown>, timeoutMs: number) {
 }
 
 /**
- * Sends one request and returns the text and any tool calls. Returns null when the key is
- * missing or the call fails — callers fall back to something deterministic rather than showing
- * an error, because an AI helper going quiet should never block the page it sits on.
+ * Sends one request and returns the text and any tool calls, or a reason it couldn't.
+ *
+ * `label` names the feature in the server log, so a failure in Da Vinci is distinguishable from
+ * one in the spend copilot without reading stack traces.
  */
 export async function ask(args: {
+  label: string;
   system: string;
   messages: Msg[];
   tools?: Record<string, unknown>[];
   maxTokens?: number;
   timeoutMs?: number;
-}): Promise<Reply | null> {
-  if (!hasAnthropic()) return null;
+}): Promise<AskResult> {
+  if (!hasAnthropic()) return { error: { human: "No AI key is configured on this app yet." } };
   const base = {
     model: MODEL(),
     max_tokens: args.maxTokens ?? 1200,
@@ -72,26 +95,47 @@ export async function ask(args: {
     messages: args.messages,
   };
   const timeout = args.timeoutMs ?? 45000;
+
+  // Server tools (web search) are a workspace setting, and a workspace without them rejects the
+  // whole request. Which status that rejection carries is not worth betting on, so ANY failure
+  // with server tools attached is retried without them: losing the live-web answer beats losing
+  // the answer. Local tool definitions stay, since those are ours and always valid.
+  const serverTools = args.tools?.filter((t) => typeof t.type === "string") ?? [];
+  const localTools = args.tools?.filter((t) => typeof t.type !== "string") ?? [];
+
   try {
     let res = await post(args.tools?.length ? { ...base, tools: args.tools } : base, timeout);
+    let body = res.ok ? "" : await res.text().catch(() => "");
 
-    // A workspace without the hosted web-search tool rejects the request outright. Losing the
-    // live-web answer is much better than losing the answer, so drop the server tools and ask
-    // again with whatever is left.
-    if (!res.ok && res.status === 400 && args.tools?.some((t) => typeof t.type === "string")) {
-      const local = args.tools.filter((t) => typeof t.type !== "string");
-      res = await post(local.length ? { ...base, tools: local } : base, timeout);
+    if (!res.ok && serverTools.length) {
+      console.error(`[ai:${args.label}] ${res.status} with server tools, retrying without: ${body.slice(0, 300)}`);
+      res = await post(localTools.length ? { ...base, tools: localTools } : base, timeout);
+      body = res.ok ? "" : await res.text().catch(() => "");
     }
-    if (!res.ok) return null;
+
+    if (!res.ok) {
+      console.error(`[ai:${args.label}] ${res.status} ${body.slice(0, 500)}`);
+      let detail = "";
+      try {
+        detail = (JSON.parse(body) as { error?: { message?: string } }).error?.message ?? "";
+      } catch {
+        detail = "";
+      }
+      return { error: { status: res.status, human: humanise(res.status, detail) } };
+    }
 
     const json = (await res.json()) as { content?: Block[]; stop_reason?: string };
     const blocks = json.content ?? [];
     return {
-      text: blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n").trim(),
-      toolUses: blocks.filter((b) => b.type === "tool_use").map((b) => ({ id: b.id ?? "", name: b.name ?? "", input: b.input ?? {} })),
-      stoppedForTool: json.stop_reason === "tool_use",
+      reply: {
+        text: blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n").trim(),
+        toolUses: blocks.filter((b) => b.type === "tool_use").map((b) => ({ id: b.id ?? "", name: b.name ?? "", input: b.input ?? {} })),
+        stoppedForTool: json.stop_reason === "tool_use",
+      },
     };
-  } catch {
-    return null;
+  } catch (e) {
+    const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    console.error(`[ai:${args.label}] ${timedOut ? "timed out" : "threw"}: ${String(e)}`);
+    return { error: { human: timedOut ? "The model took too long to answer. Try a shorter question." : "The AI service couldn't be reached. Try again shortly." } };
   }
 }

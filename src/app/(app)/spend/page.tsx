@@ -5,7 +5,11 @@ import { buildTracker } from "@/lib/calc/spend-tracker";
 import { hasAnthropic } from "@/lib/anthropic";
 import { SpendDesk } from "./desk";
 
-export const metadata = { title: "Daily Spend" };
+export const metadata = { title: "Spending Tracker" };
+
+// A copilot answer runs well past the platform default, and being cut off mid-request is worse
+// than waiting. 60s is the ceiling on this plan.
+export const maxDuration = 60;
 
 export default async function SpendPage() {
   const ctx = await getContext({ requireTenant: true });
@@ -26,7 +30,7 @@ export default async function SpendPage() {
   if (!saved) {
     return (
       <>
-        <PageHeader title="Daily Spend" subtitle="Yesterday's spend and NC-ROAS against what the plan called for." />
+        <PageHeader title="Spending Tracker" subtitle="Yesterday's spend and NC-ROAS against what the plan called for." />
         <Empty
           title="Set up your forecast first"
           body="This tracker doesn't hold a second plan. Every target it shows — how much to spend each day, and the NC-ROAS that spend has to return — is read straight from your forecast, so the two can never drift apart. Build the forecast once and this fills itself in."
@@ -49,7 +53,7 @@ export default async function SpendPage() {
   return (
     <>
       <PageHeader
-        title="Daily Spend"
+        title="Spending Tracker"
         subtitle="Each morning, enter what you actually spent yesterday and the new-customer revenue it brought in. The targets come from your forecast; the colour tells you whether to push, hold or pull back."
       />
       <SpendDesk
