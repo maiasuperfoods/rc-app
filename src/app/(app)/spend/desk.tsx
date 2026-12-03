@@ -63,7 +63,13 @@ export function SpendDesk({
               type="button"
               aria-pressed={shown.includes(l.id)}
               className={`btn ${shown.includes(l.id) ? "btn-secondary" : "btn-ghost"}`}
-              onClick={() => setShown((s) => (s.includes(l.id) ? (s.length > 1 ? s.filter((x) => x !== l.id) : s) : [...tracker.lines.map((x) => x.id)].filter((x) => s.includes(x) || x === l.id)))}
+              onClick={() =>
+                setShown((s) => {
+                  const next = s.includes(l.id) ? s.filter((x) => x !== l.id) : [...s, l.id];
+                  // Hiding the last visible line would leave an empty table, so that click does nothing.
+                  return next.length ? tracker.lines.map((x) => x.id).filter((x) => next.includes(x)) : s;
+                })
+              }
             >
               {l.name}
             </button>
@@ -360,14 +366,16 @@ function TrackerTable({
   return (
     <Card
       title="Day by day"
-      hint={`Blue-edged cells are yours to fill in. ${single ? "Where your store already reports the number, it is offered next to the cell." : "Store totals are shown under All lines as a cross-check."}`}
+      hint={`Blue-edged cells are yours to fill in. ${single ? "Where your store already reports the number, it is offered next to the cell." : "Scroll right for the All lines column — that is where the day's verdict is. Store totals sit under it as a cross-check."}`}
       actions={
         canEdit ? (
           <div className="flex items-center gap-2">
-            {savedAt && !dirty && <span className="text-xs text-mute">Saved {savedAt}</span>}
-            <button className="btn btn-primary" onClick={commit} disabled={!dirty || saving}>
-              {saving ? "Saving…" : dirty ? `Save ${Object.keys(draft).length} change${Object.keys(draft).length === 1 ? "" : "s"}` : "Saved"}
-            </button>
+            {savedAt && !dirty && !saving && <span className="text-xs text-mute">Saved {savedAt}</span>}
+            {(dirty || saving) && (
+              <button className="btn btn-primary" onClick={commit} disabled={saving}>
+                {saving ? "Saving…" : `Save ${Object.keys(draft).length} change${Object.keys(draft).length === 1 ? "" : "s"}`}
+              </button>
+            )}
           </div>
         ) : (
           <Pill tone="mute">read-only</Pill>
