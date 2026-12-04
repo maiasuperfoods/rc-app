@@ -99,3 +99,32 @@ export async function studentContext(studentId: string) {
   };
 }
 export type StudentContext = Awaited<ReturnType<typeof studentContext>>;
+
+/**
+ * Whether the transcript feed is actually working.
+ *
+ * The Fireflies sync ran every night for three weeks returning `imported: 0` because the query
+ * it sent was rejected outright, and nothing said so anywhere a coach would look — the Coaching
+ * tab simply kept showing the last call that had worked. A feed that fails has to say it failed,
+ * or stale data is indistinguishable from a quiet week.
+ */
+export async function firefliesHealth() {
+  const sb = pc();
+  const [{ data: ran }, { data: failed }, { data: lastImport }] = await Promise.all([
+    sb.from("pc_events").select("created_at,payload").eq("type", "call.fireflies.synced").order("created_at", { ascending: false }).limit(1),
+    sb.from("pc_events").select("created_at,payload").eq("type", "call.fireflies.sync.failed").order("created_at", { ascending: false }).limit(1),
+    sb.from("pc_calls").select("created_at").eq("source", "fireflies").order("created_at", { ascending: false }).limit(1),
+  ]);
+  const run = ran?.[0];
+  const fail = failed?.[0];
+  // A failure counts as current when nothing has run successfully since it.
+  const failing = Boolean(fail && (!run || new Date(fail.created_at as string) >= new Date(run.created_at as string)));
+  return {
+    lastRun: (run?.created_at as string) ?? null,
+    lastImport: (lastImport?.[0]?.created_at as string) ?? null,
+    failing,
+    error: failing ? ((fail?.payload as Record<string, unknown> | null)?.error as string | undefined) ?? "The last sync failed." : null,
+    lastRunFound: run ? Number((run.payload as Record<string, unknown>)?.found ?? 0) : null,
+    lastRunBookings: run ? Number((run.payload as Record<string, unknown>)?.bookings ?? 0) : null,
+  };
+}

@@ -286,7 +286,10 @@ export async function syncFireflies(opts: { days?: number; studentId?: string } 
   const { data: seen } = await sb.from("pc_calls").select("external_id").eq("source", "fireflies").not("external_id", "is", null);
   const known = new Set((seen ?? []).map((r) => r.external_id as string));
 
-  const LIST = `query L($emails: [String], $from: DateTime, $to: DateTime, $limit: Int) { transcripts(participants: $emails, fromDate: $from, toDate: $to, limit: $limit) { id title date host_email organizer_email participants } }`;
+  // `participants` is [String!] on Fireflies' schema, so declaring $emails as [String] makes the
+  // server reject the whole query before it runs — which it did, on every scheduled sync, silently
+  // enough that only the empty Coaching tab gave it away. The element type must be non-null.
+  const LIST = `query L($emails: [String!], $from: DateTime, $to: DateTime, $limit: Int) { transcripts(participants: $emails, fromDate: $from, toDate: $to, limit: $limit) { id title date host_email organizer_email participants } }`;
   type Cand = { id: string; title: string | null; date: number | null; host_email: string | null; organizer_email: string | null; participants: string[] | null };
 
   // Resolve each key's coaching addresses once. A key whose workspace has none imports nothing,

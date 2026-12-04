@@ -2,7 +2,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { requireCoach } from "@/lib/data";
 import { pcConfigured } from "@/lib/pc/client";
-import { allCalls } from "@/lib/pc/queries";
+import { allCalls, firefliesHealth } from "@/lib/pc/queries";
 import { firefliesAccounts, syncFireflies } from "@/lib/pc/mutations";
 import { Card, PageHeader, Pill } from "@/components/ui";
 import { fmtDT } from "@/components/coaching/format";
@@ -15,13 +15,32 @@ export default async function CallsPage() {
   if (!pcConfigured()) {
     return <><PageHeader title="Calls" /><Card><p className="text-sm text-dim p-4">Coaching data is not connected yet.</p></Card></>;
   }
-  const [{ calls, students, events, unassigned }, accounts] = await Promise.all([allCalls(), firefliesAccounts()]);
+  const [{ calls, students, events, unassigned }, accounts, health] = await Promise.all([allCalls(), firefliesAccounts(), firefliesHealth()]);
   // Opening this page is the moment a coach cares about new transcripts, so pull them after the
   // response goes out. The nightly job catches anything nobody looks at.
   after(() => syncFireflies().catch(() => {}));
   return (
     <>
       <PageHeader title="Calls" subtitle={`Everything received from Cal.com and the call recorder. ${unassigned ? `${unassigned} unassigned call${unassigned > 1 ? "s" : ""} need a student picked once; that email is remembered.` : "Unassigned calls need a student picked once; that email is remembered."}`} />
+      {health.failing && (
+        <div className="rounded-lg border border-bad bg-bad-dim px-4 py-3 mb-4">
+          <div className="text-sm font-semibold text-bad">The transcript feed is failing</div>
+          <p className="text-sm text-ink mt-1">
+            The last sync to the call recorder did not complete, so no new transcripts are reaching the Coaching tabs. Calls booked through Cal.com still appear; what is missing is what was said on
+            them.
+          </p>
+          <p className="text-xs text-mute mt-2 font-mono">{health.error}</p>
+          {health.lastImport && <p className="text-xs text-mute mt-1">Last transcript brought in: {fmtDT(health.lastImport)}.</p>}
+        </div>
+      )}
+      {!health.failing && health.lastRun && health.lastRunBookings === 0 && (
+        <div className="rounded-lg border border-line px-4 py-3 mb-4">
+          <p className="text-sm text-dim">
+            The feed ran at {fmtDT(health.lastRun)} and found no booked calls waiting on a transcript. Transcripts are matched to Cal.com bookings, so a call held outside a booking is not picked up
+            automatically — import it below and assign the student.
+          </p>
+        </div>
+      )}
       <Card title="Integration log" hint="Last 25 events from Stripe, Cal.com and the recorder" className="mb-4">
         {events.length ? (
           <div className="overflow-x-auto"><table className="table"><thead><tr><th>When</th><th>Event</th><th>Details</th></tr></thead><tbody>
