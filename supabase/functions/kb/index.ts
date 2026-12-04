@@ -2,6 +2,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 // Knowledge Base API for server-to-server use by the RC app (both the app and the standalone course site).
 // Auth: header x-kb-token whose sha256 is listed in kb_access_tokens. The app decides who may call writes.
+// IMPORTANT: deploy with verify_jwt = false (the site sends x-kb-token, not a Supabase JWT). With JWT checking on,
+// every call is rejected with 401 and all course images, clips and guide lessons go blank.
 // GET  ?view=tree           -> categories, chapters, lesson index (no content)
 // GET  ?view=corpus         -> every lesson's id, chapter, title and body text, for course search
 // GET  ?view=sign&path=...  -> short-lived link for a display image (categories/, lesson-images/)

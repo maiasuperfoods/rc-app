@@ -1,0 +1,9 @@
+# Edge functions on the content project (joogjxthmtndysxvkyov) authenticate with their own
+# x-kb-token header, not a Supabase JWT. Deploying them with JWT verification on makes every
+# call fail with 401, which blanks the course images, clips and guide lessons on both sites.
+# Keep verify_jwt = false when redeploying (CLI reads this file; with the MCP tool pass verify_jwt: false).
+[functions.kb]
+verify_jwt = false
+
+[functions.resources]
+verify_jwt = false
