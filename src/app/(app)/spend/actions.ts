@@ -5,6 +5,7 @@ import { getContext } from "@/lib/data";
 import { runForecast } from "@/lib/calc/forecast";
 import { buildTracker } from "@/lib/calc/spend-tracker";
 import { applyOps, describe, proposeSpendChanges, type Op, type Proposal } from "@/lib/spend-copilot";
+import { resolveAnthropicKey } from "@/lib/integrations/anthropic";
 import type { SpendActual, SpendState } from "@/lib/types";
 
 async function editable() {
@@ -49,7 +50,8 @@ async function copilotContext() {
 export async function askCopilot(request: string, history: { role: "user" | "assistant"; content: string }[]): Promise<{ text: string; proposals: Proposal[] }> {
   const c = await copilotContext();
   if (!c) return { text: "Set up your forecast first — I read your plan from it.", proposals: [] };
-  const res = await proposeSpendChanges({ request, inputs: c.inputs, result: c.result, tracker: c.tracker, today: c.today, history });
+  const key = await resolveAnthropicKey(c.tenantId);
+  const res = await proposeSpendChanges({ request, inputs: c.inputs, result: c.result, tracker: c.tracker, today: c.today, history, key });
   if (!res.result) return { text: `${res.error} Your numbers are untouched.`, proposals: [] };
   return res.result;
 }

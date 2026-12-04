@@ -13,7 +13,9 @@ export function ConnectButton({ provider, auth, connected, needsReconnect, demo 
   const [extra, setExtra] = useState("");
   const [state, setState] = useState<"idle" | "saving" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
-  const label = needsReconnect ? "Reconnect" : connected ? "Reconnect" : "Connect";
+  const label = needsReconnect ? "Reconnect" : connected ? "Replace key" : "Connect";
+  // Anthropic is a credential, not a feed: nothing syncs after saving it, so don't promise one.
+  const isKeyOnly = provider === "anthropic";
 
   if (demo) return <button className="btn btn-ghost" title="Connections are disabled on demo data">{label}</button>;
 
@@ -30,7 +32,7 @@ export function ConnectButton({ provider, auth, connected, needsReconnect, demo 
     if (res.ok) {
       setState("done");
       setKey("");
-      setMsg("Connected. The first sync starts within the hour.");
+      setMsg(isKeyOnly ? "Saved. Da Vinci and the copilot now run on your key." : "Connected. The first sync starts within the hour.");
       setTimeout(() => location.reload(), 1200);
     } else {
       setState("error");
@@ -43,11 +45,30 @@ export function ConnectButton({ provider, auth, connected, needsReconnect, demo 
         <button className={`btn ${connected && !needsReconnect ? "btn-ghost" : "btn-primary"}`} onClick={() => setOpen(true)}>{label}</button>
       ) : (
         <div className="flex flex-col gap-2 items-end">
-          <input className="input w-64" type="password" placeholder="Paste API key" value={key} onChange={(e) => setKey(e.target.value)} />
+          <input className="input w-64" type="password" placeholder={isKeyOnly ? "sk-ant-…" : "Paste API key"} value={key} onChange={(e) => setKey(e.target.value)} aria-label="API key" />
           {provider === "triple_whale" && <input className="input w-64" placeholder="Shop domain (yourstore.myshopify.com)" value={extra} onChange={(e) => setExtra(e.target.value)} />}
           {provider === "commslayer" && <input className="input w-64" placeholder="Account ID" value={extra} onChange={(e) => setExtra(e.target.value)} />}
           <div className="flex gap-2">
             <button className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+            {isKeyOnly && connected && (
+              <button
+                className="btn btn-ghost"
+                onClick={async () => {
+                  setState("saving");
+                  const res = await fetch(`/api/integrations/${provider}/key`, { method: "DELETE" });
+                  if (res.ok) {
+                    setMsg("Removed. These features fall back to the program's key.");
+                    setTimeout(() => location.reload(), 1000);
+                  } else {
+                    setState("error");
+                    setMsg("Couldn't remove it. Try again.");
+                  }
+                }}
+                disabled={state === "saving"}
+              >
+                Remove
+              </button>
+            )}
             <button className="btn btn-primary" onClick={submit} disabled={!key || state === "saving"}>{state === "saving" ? "Checking…" : "Save"}</button>
           </div>
           {msg && <div className={`text-xs ${state === "error" ? "text-bad" : "text-good"}`}>{msg}</div>}

@@ -4,6 +4,8 @@ import type { Credentials } from "./types";
 import type { IntegrationStatus } from "@/lib/types";
 
 export type Provider = IntegrationStatus["provider"];
+/** Providers the sync worker pulls from. "anthropic" is deliberately absent: it is a key the
+ *  brand supplies for the AI features, and there is nothing to pull from it. */
 export const PROVIDERS: Provider[] = ["shopify", "meta", "triple_whale", "lifetimely", "commslayer"];
 
 /** Credentials are encrypted at rest; this is the only place that reads or writes them. */

@@ -2,7 +2,7 @@ import { getContext } from "@/lib/data";
 import { Empty, PageHeader } from "@/components/ui";
 import { runForecast } from "@/lib/calc/forecast";
 import { buildTracker } from "@/lib/calc/spend-tracker";
-import { hasAnthropic } from "@/lib/anthropic";
+import { resolveAnthropicKey } from "@/lib/integrations/anthropic";
 import { SpendDesk } from "./desk";
 
 export const metadata = { title: "Spending Tracker" };
@@ -62,7 +62,7 @@ export default async function SpendPage() {
         state={state}
         today={today}
         canEdit={ctx.canEdit}
-        hasAi={hasAnthropic()}
+        hasAi={Boolean(ctx.demo ? null : await resolveAnthropicKey(t.id))}
         currency={t.currency}
       />
     </>

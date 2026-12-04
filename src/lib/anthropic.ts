@@ -36,16 +36,22 @@ export interface AskError {
 }
 export type AskResult = { reply: Reply; error?: undefined } | { reply?: undefined; error: AskError };
 
-function humanise(status: number | undefined, body: string): string {
-  if (status === 401 || status === 403) return "The AI key on this app was rejected. Someone with access to the server settings needs to check it.";
-  if (status === 429) return "The AI account is rate limited or out of credit right now.";
+function humanise(status: number | undefined, body: string, source: "tenant" | "app"): string {
+  const mine = source === "tenant";
+  if (status === 401 || status === 403)
+    return mine
+      ? "Anthropic rejected your Claude key. Reconnect it on the Connections page."
+      : "The app's Claude key was rejected. Your coach needs to check it — or connect your own key on the Connections page.";
+  if (status === 429)
+    return mine
+      ? "Your Claude account is rate limited or out of credit right now."
+      : "The shared Claude account is rate limited or out of credit. Connecting your own key on the Connections page avoids this.";
   if (status === 404) return "The configured AI model doesn't exist. Check ANTHROPIC_MODEL on the server.";
   if (status === 400) return `The request was rejected${body ? `: ${body.slice(0, 140)}` : "."}`;
   if (status && status >= 500) return "The AI service is having trouble. Try again shortly.";
   return "The AI service couldn't be reached. Try again shortly.";
 }
 
-export const hasAnthropic = () => Boolean(process.env.ANTHROPIC_API_KEY);
 const MODEL = () => process.env.ANTHROPIC_MODEL ?? "claude-sonnet-4-5";
 
 /** The hosted web-search tool. Only added when a caller opts in, and dropped on rejection. */
@@ -59,12 +65,12 @@ interface Block {
   input?: Record<string, unknown>;
 }
 
-async function post(body: Record<string, unknown>, timeoutMs: number) {
+async function post(body: Record<string, unknown>, timeoutMs: number, apiKey: string) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-api-key": process.env.ANTHROPIC_API_KEY!,
+      "x-api-key": apiKey,
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify(body),
@@ -86,8 +92,12 @@ export async function ask(args: {
   tools?: Record<string, unknown>[];
   maxTokens?: number;
   timeoutMs?: number;
+  /** The brand's own key when they have connected one, otherwise the app's. */
+  apiKey: string;
+  keySource?: "tenant" | "app";
 }): Promise<AskResult> {
-  if (!hasAnthropic()) return { error: { human: "No AI key is configured on this app yet." } };
+  if (!args.apiKey) return { error: { human: "No Claude key is available. Connect one on the Connections page." } };
+  const source = args.keySource ?? "app";
   const base = {
     model: MODEL(),
     max_tokens: args.maxTokens ?? 1200,
@@ -104,24 +114,24 @@ export async function ask(args: {
   const localTools = args.tools?.filter((t) => typeof t.type !== "string") ?? [];
 
   try {
-    let res = await post(args.tools?.length ? { ...base, tools: args.tools } : base, timeout);
+    let res = await post(args.tools?.length ? { ...base, tools: args.tools } : base, timeout, args.apiKey);
     let body = res.ok ? "" : await res.text().catch(() => "");
 
     if (!res.ok && serverTools.length) {
       console.error(`[ai:${args.label}] ${res.status} with server tools, retrying without: ${body.slice(0, 300)}`);
-      res = await post(localTools.length ? { ...base, tools: localTools } : base, timeout);
+      res = await post(localTools.length ? { ...base, tools: localTools } : base, timeout, args.apiKey);
       body = res.ok ? "" : await res.text().catch(() => "");
     }
 
     if (!res.ok) {
-      console.error(`[ai:${args.label}] ${res.status} ${body.slice(0, 500)}`);
+      console.error(`[ai:${args.label}] ${res.status} (${source} key) ${body.slice(0, 500)}`);
       let detail = "";
       try {
         detail = (JSON.parse(body) as { error?: { message?: string } }).error?.message ?? "";
       } catch {
         detail = "";
       }
-      return { error: { status: res.status, human: humanise(res.status, detail) } };
+      return { error: { status: res.status, human: humanise(res.status, detail, source) } };
     }
 
     const json = (await res.json()) as { content?: Block[]; stop_reason?: string };

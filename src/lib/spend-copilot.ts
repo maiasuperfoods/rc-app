@@ -13,7 +13,8 @@
  * does, because both come from the same Op.
  */
 
-import { ask, hasAnthropic } from "@/lib/anthropic";
+import { ask } from "@/lib/anthropic";
+import type { ResolvedKey } from "@/lib/integrations/anthropic";
 import type { ForecastInputs, ForecastResult } from "@/lib/calc/forecast";
 import type { SpendState } from "@/lib/types";
 import type { Tracker } from "@/lib/calc/spend-tracker";
@@ -238,10 +239,13 @@ export async function proposeSpendChanges(args: {
   tracker: Tracker;
   today: string;
   history?: { role: "user" | "assistant"; content: string }[];
+  key: ResolvedKey | null;
 }): Promise<{ result: CopilotResult; error?: undefined } | { result?: undefined; error: string }> {
-  if (!hasAnthropic()) return { error: "No AI key is configured on this app yet." };
+  if (!args.key) return { error: "No Claude key is available yet. Connect your own on the Connections page, or ask your coach." };
   const res = await ask({
     label: "spend-copilot",
+    apiKey: args.key.key,
+    keySource: args.key.source,
     system: SYSTEM,
     maxTokens: 1200,
     tools: TOOLS,

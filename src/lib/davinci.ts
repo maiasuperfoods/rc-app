@@ -30,7 +30,8 @@
 
 import { cache } from "react";
 import { getKbCorpus, type KbDoc } from "@/lib/kb";
-import { ask, hasAnthropic, webSearchTool } from "@/lib/anthropic";
+import { ask, webSearchTool } from "@/lib/anthropic";
+import type { ResolvedKey } from "@/lib/integrations/anthropic";
 import type { DaVinciMessage } from "@/lib/types";
 
 // ---- redaction -------------------------------------------------------------
@@ -178,8 +179,8 @@ export interface DaVinciAnswer {
  * Answers one question in the context of a thread. On failure it hands back the reason rather
  * than nothing, so the student is told what went wrong instead of being left to guess.
  */
-export async function answer(args: { question: string; history: DaVinciMessage[]; stage?: string | null }): Promise<{ answer: DaVinciAnswer; error?: undefined } | { answer?: undefined; error: string }> {
-  if (!hasAnthropic()) return { error: "No AI key is configured on this app yet." };
+export async function answer(args: { question: string; history: DaVinciMessage[]; stage?: string | null; key: ResolvedKey | null }): Promise<{ answer: DaVinciAnswer; error?: undefined } | { answer?: undefined; error: string }> {
+  if (!args.key) return { error: "No Claude key is available yet. Connect your own on the Connections page, or ask your coach." };
   const corpus = await getKbCorpus();
   const hits = retrieve(corpus, args.question);
 
@@ -194,6 +195,8 @@ export async function answer(args: { question: string; history: DaVinciMessage[]
 
   const res = await ask({
     label: "davinci",
+    apiKey: args.key.key,
+    keySource: args.key.source,
     system: SYSTEM,
     maxTokens: 1600,
     tools: [webSearchTool(4)],

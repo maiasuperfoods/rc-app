@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/data";
 import { answer, redactionConfigured, titleFor } from "@/lib/davinci";
+import { resolveAnthropicKey } from "@/lib/integrations/anthropic";
 import type { DaVinciThread } from "@/lib/types";
 
 const MAX_QUESTION = 2000;
@@ -38,7 +39,8 @@ export async function askDaVinci(threadId: string | null, question: string): Pro
     return { thread, error: "DAVINCI_REDACT is not set on the server, so the course-material filter is inactive and the tab answers nothing." };
   }
 
-  const res = await answer({ question: q, history: thread.messages.slice(0, -1), stage: ctx.tenant!.stage });
+  const key = await resolveAnthropicKey(tenantId);
+  const res = await answer({ question: q, history: thread.messages.slice(0, -1), stage: ctx.tenant!.stage, key });
   thread.messages = [
     ...thread.messages,
     res.answer

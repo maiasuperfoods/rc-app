@@ -264,7 +264,7 @@ export interface DailySupportMetrics {
 
 export interface IntegrationStatus {
   tenantId: string;
-  provider: "shopify" | "meta" | "triple_whale" | "lifetimely" | "commslayer";
+  provider: "shopify" | "meta" | "triple_whale" | "lifetimely" | "commslayer" | "anthropic";
   connected: boolean;
   lastSyncAt: string | null;
   lastError: string | null; // plain-language, never a raw API error

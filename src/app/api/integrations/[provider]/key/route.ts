@@ -5,9 +5,10 @@ import { saveCredentials, type Provider } from "@/lib/integrations/store";
 import { tripleWhale } from "@/lib/integrations/triple-whale";
 import { lifetimely } from "@/lib/integrations/lifetimely";
 import { commslayer } from "@/lib/integrations/commslayer";
+import { anthropicConnector } from "@/lib/integrations/anthropic";
 import type { Credentials } from "@/lib/integrations/types";
 
-const connectors = { triple_whale: tripleWhale, lifetimely, commslayer } as const;
+const connectors = { triple_whale: tripleWhale, lifetimely, commslayer, anthropic: anthropicConnector } as const;
 
 /** Key-based connections: validate with a cheap read, then store encrypted. The key is never echoed back. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
@@ -25,5 +26,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
     return NextResponse.json({ message: e instanceof Error ? e.message : "That key didn't work." }, { status: 400 });
   }
   await saveCredentials(supabaseAdmin(), ctx.tenant!.id, provider as Provider, creds);
+  return NextResponse.json({ ok: true });
+}
+
+/**
+ * Removes a stored key. Only the AI key can be disconnected this way: the data feeds own
+ * synced history, and dropping their credentials from a button would silently stop the brand's
+ * numbers updating with nothing on screen to explain it.
+ */
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
+  const { provider } = await params;
+  if (provider !== "anthropic") return NextResponse.json({ message: "That connection can't be removed here." }, { status: 400 });
+  const ctx = await getContext({ requireTenant: true });
+  if (ctx.demo) return NextResponse.json({ message: "Connections are disabled on demo data." }, { status: 400 });
+  const { error } = await supabaseAdmin().from("integrations").delete().eq("tenant_id", ctx.tenant!.id).eq("provider", "anthropic");
+  if (error) return NextResponse.json({ message: "Couldn't remove that key." }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

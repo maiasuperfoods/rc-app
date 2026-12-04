@@ -239,7 +239,7 @@ export class SupabaseSource implements DataSource {
   }
   async integrations(tenantId: string): Promise<IntegrationStatus[]> {
     const rows = await this.q<Row[]>(this.db.from("integrations").select("tenant_id,provider,connected,last_sync_at,last_error,backfill_progress").eq("tenant_id", tenantId));
-    const providers: IntegrationStatus["provider"][] = ["shopify", "meta", "triple_whale", "lifetimely", "commslayer"];
+    const providers: IntegrationStatus["provider"][] = ["shopify", "meta", "triple_whale", "lifetimely", "commslayer", "anthropic"];
     return providers.map((p) => {
       const r = rows.find((x) => x.provider === p);
       return { tenantId, provider: p, connected: r?.connected ?? false, lastSyncAt: r?.last_sync_at ?? null, lastError: r?.last_error ?? null, backfillProgress: r?.backfill_progress == null ? null : num(r.backfill_progress) };
