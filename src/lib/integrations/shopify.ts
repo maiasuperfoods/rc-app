@@ -211,3 +211,44 @@ export const shopify: Connector<ShopifySync> = {
     }
   },
 };
+
+/**
+ * Verifies a Shopify session token — the short-lived JWT App Bridge issues to an embedded app —
+ * and returns the store it was issued for, or null.
+ *
+ * Shopify signs these with the app's client secret (HS256). Every claim that matters is checked:
+ * the signature, that it was issued to this app (aud), that it is inside its one-minute life
+ * (exp/nbf, with a few seconds' allowance for clock drift), and that the store it names is a real
+ * myshopify domain and the same store in both places it appears (dest and iss). A token that
+ * fails any of these is treated exactly like no token at all.
+ */
+export function shopifyVerifySessionToken(token: string | null | undefined): { shop: string; userId: string | null } | null {
+  const secret = process.env.SHOPIFY_CLIENT_SECRET;
+  const clientId = process.env.SHOPIFY_CLIENT_ID;
+  if (!token || !secret || !clientId) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const [h, p, sig] = parts;
+  try {
+    const header = JSON.parse(Buffer.from(h, "base64url").toString("utf8")) as { alg?: string };
+    if (header.alg !== "HS256") return null;
+    const expected = createHmac("sha256", secret).update(`${h}.${p}`).digest();
+    const given = Buffer.from(sig, "base64url");
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+
+    const c = JSON.parse(Buffer.from(p, "base64url").toString("utf8")) as { aud?: string | string[]; exp?: number; nbf?: number; dest?: string; iss?: string; sub?: string };
+    const aud = Array.isArray(c.aud) ? c.aud : [c.aud];
+    if (!aud.includes(clientId)) return null;
+    const now = Math.floor(Date.now() / 1000);
+    const skew = 10;
+    if (typeof c.exp !== "number" || c.exp < now - skew) return null;
+    if (typeof c.nbf === "number" && c.nbf > now + skew) return null;
+
+    const shop = shopifyCleanShop(c.dest ? new URL(c.dest).host : null);
+    if (!shop) return null;
+    if (c.iss && shopifyCleanShop(new URL(c.iss).host) !== shop) return null;
+    return { shop, userId: c.sub ?? null };
+  } catch {
+    return null;
+  }
+}
