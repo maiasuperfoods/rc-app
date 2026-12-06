@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
   // Resources moved out of the Knowledge Base into their own section.
   async redirects() {
     return [
+      // The privacy policy moved to /policy. The old address stays live because it may already
+      // be on a store listing or in an email.
+      { source: "/privacy", destination: "/policy", permanent: true },
       { source: "/knowledge-base/resources", destination: "/resources", permanent: true },
       { source: "/knowledge-base/resources/:path*", destination: "/resources/:path*", permanent: true },
       // the Video Ads guides moved into the course (Marketing & Advertising → Video Ads)

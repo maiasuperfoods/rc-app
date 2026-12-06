@@ -14,7 +14,14 @@ export async function AuthFrame({ children }: { children: React.ReactNode }) {
           <div className="wordmark text-cream text-lg">Ren<span className="text-gold italic">ai</span>ssance <span className="text-dim text-xs tracking-[0.2em] uppercase">Commerce</span></div>
         </div>
         <div className="card p-6">{children}</div>
-        <p className="text-center text-xs text-mute mt-6">app.renaissancecommerce.com</p>
+        {/* Every page a merchant reaches before signing in — including the one Shopify sends them to
+            after install — links the privacy policy, so it is never more than one click away. */}
+        <p className="text-center text-xs text-mute mt-6">
+          app.renaissancecommerce.com ·{" "}
+          <a href="/policy" className="hover:text-gold-soft hover:underline">
+            Privacy policy
+          </a>
+        </p>
       </div>
     </div>
   );

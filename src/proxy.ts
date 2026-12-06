@@ -67,7 +67,7 @@ export async function proxy(request: NextRequest) {
   });
   const { data } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  const isPublic = path.startsWith("/login") || path.startsWith("/auth") || path.startsWith("/api/webhooks") || path.startsWith("/api/cron") || path.startsWith("/api/media") || path.startsWith("/api/shopify") || path.startsWith("/shopify") || path === "/privacy";
+  const isPublic = path.startsWith("/login") || path.startsWith("/auth") || path.startsWith("/api/webhooks") || path.startsWith("/api/cron") || path.startsWith("/api/media") || path.startsWith("/api/shopify") || path.startsWith("/shopify") || path === "/privacy" || path === "/policy";
   if (!data.user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
