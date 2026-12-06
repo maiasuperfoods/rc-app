@@ -4,6 +4,9 @@ import type { IntegrationStatus } from "@/lib/types";
 import { ConnectButton } from "./connect";
 import { PendingShopifyInstall } from "./pending";
 
+// Claiming a store from this page starts its first sync (pending-actions.ts); give it room.
+export const maxDuration = 300;
+
 type Feed = Exclude<IntegrationStatus["provider"], "anthropic">;
 
 const PROVIDERS: Record<Feed, { name: string; what: string; feeds: string; auth: "oauth" | "key"; must: boolean }> = {

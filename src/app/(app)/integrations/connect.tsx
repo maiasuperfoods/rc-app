@@ -32,7 +32,7 @@ export function ConnectButton({ provider, auth, connected, needsReconnect, demo 
     if (res.ok) {
       setState("done");
       setKey("");
-      setMsg(isKeyOnly ? "Saved. Da Vinci and the copilot now run on your key." : "Connected. The first sync starts within the hour.");
+      setMsg(isKeyOnly ? "Saved. Da Vinci and the copilot now run on your key." : "Connected. Your data is loading now — recent days first, then your history.");
       setTimeout(() => location.reload(), 1200);
     } else {
       setState("error");

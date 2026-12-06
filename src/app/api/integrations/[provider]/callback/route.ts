@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { getContext } from "@/lib/data";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -6,8 +6,11 @@ import { encrypt } from "@/lib/crypto";
 import { saveCredentials } from "@/lib/integrations/store";
 import { SHOPIFY_SCOPES, shopifyCleanShop, shopifyExchangeCode, shopifyVerifyQueryHmac } from "@/lib/integrations/shopify";
 import { metaExchangeCode, metaListAdAccounts } from "@/lib/integrations/meta";
+import { firstSync } from "@/lib/jobs/sync";
 
 export const dynamic = "force-dynamic";
+// The first sync runs after the redirect goes out; give it room to pull a store's history.
+export const maxDuration = 300;
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
@@ -53,6 +56,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
         if (!ctx.tenants.some((t) => t.id === tenantId)) return fail("You don't have access to that brand.");
         await saveCredentials(admin, tenantId, "shopify", { accessToken: token, externalId: shop });
         await admin.from("shopify_pending_installs").delete().eq("shop", shop);
+        after(() => firstSync(tenantId));
       } else if (known) {
         // Reinstall. This store has been connected before, so the brand is already known: put the
         // new token straight back on it. Parking it for a manual re-link instead is the classic
@@ -61,6 +65,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
         await saveCredentials(admin, known, "shopify", { accessToken: token, externalId: shop });
         await admin.from("shopify_pending_installs").delete().eq("shop", shop);
         reconnected = true;
+        after(() => firstSync(known));
       } else {
         // Started on Shopify's side: there is no brand to attach it to yet, so park the token
         // and let the next sign-in link it (see /shopify/connected and the Connections page).
@@ -82,6 +87,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
       if (accounts.length === 0) return fail("That Facebook login has no active ad accounts.");
       // Pick the first active account now; the Connections page lets the student change it.
       await saveCredentials(admin, tenantId, "meta", { accessToken: token, expiresAt, externalId: accounts[0].id });
+      after(() => firstSync(tenantId));
     } else return fail("Unknown connection.");
   } catch (e) {
     console.error(`[oauth ${provider}]`, e);

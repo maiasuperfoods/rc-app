@@ -145,3 +145,22 @@ async function alertCoaches(db: SupabaseClient) {
   await fetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: `Connections needing attention:\n${lines.join("\n")}` }) });
 }
 
+
+/**
+ * The first sync after a brand connects something. Call it inside `after()` so it runs once the
+ * response has gone out.
+ *
+ * Without this, connecting a store only saved the token: the first figures arrived with the
+ * nightly job, up to a day later, and a merchant who had just clicked Install saw an empty
+ * dashboard under a message saying their data was loading. The last week goes first because it
+ * takes seconds and fills the dashboard; the full history follows and records its progress, so if
+ * it is cut short the nightly job carries on from there.
+ */
+export async function firstSync(tenantId: string) {
+  try {
+    await runSync({ tenantId });
+    await runSync({ backfill: true, tenantId });
+  } catch (e) {
+    console.error(`[sync] first sync for ${tenantId} failed:`, e);
+  }
+}

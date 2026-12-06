@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
+import { firstSync } from "@/lib/jobs/sync";
 import { getContext } from "@/lib/data";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { saveCredentials, type Provider } from "@/lib/integrations/store";
@@ -7,6 +8,8 @@ import { lifetimely } from "@/lib/integrations/lifetimely";
 import { commslayer } from "@/lib/integrations/commslayer";
 import { anthropicConnector } from "@/lib/integrations/anthropic";
 import type { Credentials } from "@/lib/integrations/types";
+
+export const maxDuration = 300;
 
 const connectors = { triple_whale: tripleWhale, lifetimely, commslayer, anthropic: anthropicConnector } as const;
 
@@ -26,6 +29,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
     return NextResponse.json({ message: e instanceof Error ? e.message : "That key didn't work." }, { status: 400 });
   }
   await saveCredentials(supabaseAdmin(), ctx.tenant!.id, provider as Provider, creds);
+  if (provider !== "anthropic") {
+    const tenantId = ctx.tenant!.id;
+    after(() => firstSync(tenantId));
+  }
   return NextResponse.json({ ok: true });
 }
 

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { firstSync } from "@/lib/jobs/sync";
 import { cookies } from "next/headers";
 import { AuthFrame } from "@/components/auth-frame";
 import { getContext } from "@/lib/data";
@@ -9,6 +11,7 @@ import { saveCredentials } from "@/lib/integrations/store";
 import type { Credentials } from "@/lib/integrations/types";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 /**
  * Where a merchant lands after installing from Shopify's side.
@@ -29,6 +32,8 @@ export default async function ShopifyConnectedPage() {
         await saveCredentials(db, ctx.tenant.id, "shopify", JSON.parse(decrypt(data.credentials_enc)) as Credentials);
         await db.from("shopify_pending_installs").delete().eq("shop", shop);
         (await cookies()).delete("rc_shopify_pending");
+        const tenantId = ctx.tenant.id;
+        after(() => firstSync(tenantId)); // registered before redirect(), which throws
         redirect("/?connected=shopify");
       }
     }
