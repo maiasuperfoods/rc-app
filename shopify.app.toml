@@ -9,7 +9,9 @@
 
 client_id = "7d43cd3486d04d91fa6f682990d3633e"
 name = "Renaissance Commerce inc."
-handle = "renaissance-commerce"
+# Must match the handle Shopify already has for this app (versions are named after it). A
+# different value here renames the app on the next deploy.
+handle = "renaissance-commerce-inc"
 application_url = "https://app.renaissancecommerce.com"
 
 # The app renders inside the Shopify admin. src/proxy.ts serves /shopify/embedded for any load
