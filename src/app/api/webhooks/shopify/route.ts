@@ -24,11 +24,18 @@ const TOPICS = ["customers/data_request", "customers/redact", "shop/redact", "ap
 
 export async function POST(req: NextRequest) {
   const raw = await req.text();
-  if (!shopifyVerifyWebhook(raw, req.headers.get("x-shopify-hmac-sha256"))) {
-    return new NextResponse("Unauthorized", { status: 401 });
-  }
   const topic = (req.headers.get("x-shopify-topic") ?? "").toLowerCase();
   const shop = (req.headers.get("x-shopify-shop-domain") ?? "").toLowerCase() || null;
+  // Every delivery is logged — topic, store and outcome, never the body or a signature. When
+  // Shopify's compliance check fails, this is the only way to tell "Shopify never sent anything"
+  // (the address isn't registered) from "Shopify sent it signed with a different secret" (the
+  // client secret on the server belongs to another app). The two need completely different fixes,
+  // and a rejected request otherwise leaves no trace at all.
+  if (!shopifyVerifyWebhook(raw, req.headers.get("x-shopify-hmac-sha256"))) {
+    console.warn(`[shopify-webhook] 401 rejected topic=${topic || "-"} shop=${shop ?? "-"} signature=${req.headers.get("x-shopify-hmac-sha256") ? "present-but-wrong" : "missing"}`);
+    return new NextResponse("Unauthorized", { status: 401 });
+  }
+  console.info(`[shopify-webhook] accepted topic=${topic || "-"} shop=${shop ?? "-"}`);
   if (!TOPICS.includes(topic as (typeof TOPICS)[number])) return new NextResponse("OK", { status: 200 });
 
   let outcome = "acknowledged";
