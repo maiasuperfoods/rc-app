@@ -17,7 +17,7 @@ export const metadata: Metadata = {
  *   what the AI features send  src/lib/davinci.ts, src/lib/spend-copilot.ts, src/lib/llm.ts
  */
 
-const UPDATED = "5 December 2026";
+const UPDATED = "6 December 2026";
 const CONTACT = process.env.SUPPORT_EMAIL ?? "admin@renaissancecommerce.com";
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -125,6 +125,10 @@ export default function PolicyPage() {
             </li>
           </ul>
           <p>We also read basic store settings, such as your store&apos;s name, domain, currency and time zone, so that figures are shown correctly.</p>
+          <p>
+            Shopify&apos;s permission screen describes each permission by everything it could give access to — for example, that order data can include customer details and the
+            device or browser used to place an order. The app requests only the fields listed on this page and never asks Shopify for those details.
+          </p>
         </Section>
 
         <Section id="never" title="What we never collect">
