@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Boxes, Calculator, CalendarCheck, Compass, Handshake, Home, LineChart, Map, Phone, Plug, Sparkles, Users, Wallet, KeyRound, BadgeDollarSign } from "lucide-react";
+import { BookOpen, Boxes, Calculator, CalendarCheck, Compass, Handshake, Home, LineChart, Map, Phone, Plug, Sparkles, Users, Wallet, KeyRound, BadgeDollarSign, PanelsTopLeft, ArrowUpRight } from "lucide-react";
 
 const studentLinks = [
   { href: "/", label: "Home", icon: Home },
@@ -30,6 +30,14 @@ export function NavLinks({ isCoach, isVa = false, hasTenant, pendingReferrals = 
             {l.label}
           </Link>
         ))}
+      {(hasTenant || isCoach) && (
+        // The Pre-Sales Builder is its own app: this opens it in a new tab, already signed in.
+        <a href="/api/presales/launch" target="_blank" rel="noopener" className="nav-link">
+          <PanelsTopLeft size={16} strokeWidth={1.75} />
+          Pre-Sales Builder
+          <ArrowUpRight size={13} strokeWidth={1.75} className="ml-auto opacity-50" />
+        </a>
+      )}
       {isCoach && (
         <>
           <div className="label px-3 pt-4 pb-1">Coaching</div>
