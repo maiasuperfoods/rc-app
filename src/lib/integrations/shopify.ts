@@ -9,14 +9,19 @@ import { plainError, type Connector, type Credentials, type ShopifySync } from "
 const API_VERSION = "2026-10";
 /**
  * Least-privilege scope set. Every scope here is exercised by the queries below:
- *   read_orders / read_all_orders  revenue, refunds, COGS, cohorts (history beyond 60 days)
+ *   read_orders                    revenue, refunds, COGS, new vs returning, cohorts (last 60 days;
+ *                                  history builds up in our own tables from then on)
  *   read_products / read_inventory products, variants, unit cost, on-hand quantities
  *   read_customers                order.customer { id, numberOfOrders } only — never name, email,
- *                                 phone or address. Needed to group orders into LTV cohorts and to
- *                                 tell new from returning customers. Protected customer data: Level 1.
- * read_locations is deliberately absent: inventory levels are summed without reading the location.
+ *                                 phone or address. Needed to tell new from returning customers.
+ *                                 Protected customer data: Level 1.
+ * read_all_orders is deliberately absent: Shopify review asks an app to demonstrate a feature that
+ * needs orders older than 60 days before granting it, and no screen does yet. read_locations is
+ * absent too: inventory levels are summed without reading the location.
  */
-export const SHOPIFY_SCOPE_LIST = ["read_orders", "read_all_orders", "read_products", "read_inventory", "read_customers"] as const;
+export const SHOPIFY_SCOPE_LIST = ["read_orders", "read_products", "read_inventory", "read_customers"] as const;
+/** How far back read_orders reaches. A backfill never asks for anything older. */
+export const SHOPIFY_ORDER_HISTORY_DAYS = 60;
 export const SHOPIFY_SCOPES = SHOPIFY_SCOPE_LIST.join(",");
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -91,14 +96,124 @@ export function shopifyAuthUrl(shop: string, state: string, redirectUri: string)
   u.searchParams.set("state", state);
   return u.toString();
 }
-export async function shopifyExchangeCode(shop: string, code: string): Promise<string> {
+/**
+ * Shopify access tokens.
+ *
+ * Every token is an *expiring* offline token (expiring=1): it lasts an hour and comes with a
+ * refresh token that lasts 90 days and is replaced on every use. Shopify requires these for new
+ * public apps and stops accepting the old non-expiring kind from all public apps on 1 Jan 2027.
+ *
+ * Tokens come from three places:
+ *   - token exchange: the embedded app's ID token, swapped for an offline token. This is how a
+ *     store connects — Shopify installs the app itself (managed installation) and never sends the
+ *     merchant through an OAuth redirect, so the first time the app opens in the admin is the
+ *     first moment we can get a token.
+ *   - the authorization code grant: a student pressing Connect inside the app.
+ *   - refresh: the sync worker, whenever the hour is nearly up.
+ */
+export interface ShopifyToken {
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt?: string;
+  refreshExpiresAt?: string;
+}
+
+export class ShopifyTokenError extends Error {
+  constructor(message: string, readonly status: number, readonly code: string | null) {
+    super(message);
+  }
+  /** The refresh token is gone for good (replaced, expired, revoked, or the app was uninstalled). */
+  get final() {
+    return this.status === 401 || this.code === "invalid_grant";
+  }
+}
+
+async function tokenRequest(shop: string, body: Record<string, string>): Promise<ShopifyToken> {
   const res = await fetch(`https://${shop}/admin/oauth/access_token`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ client_id: process.env.SHOPIFY_CLIENT_ID, client_secret: process.env.SHOPIFY_CLIENT_SECRET, code }),
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ client_id: process.env.SHOPIFY_CLIENT_ID, client_secret: process.env.SHOPIFY_CLIENT_SECRET, ...body }),
   });
-  if (!res.ok) throw new Error(`shopify oauth ${res.status}`);
-  return (await res.json()).access_token as string;
+  const text = await res.text();
+  let j: Record<string, unknown> = {};
+  try {
+    j = JSON.parse(text);
+  } catch {
+    /* non-JSON error page */
+  }
+  if (!res.ok || typeof j.access_token !== "string") {
+    const code = typeof j.error === "string" ? j.error : null;
+    console.error(`[shopify-token] ${body.grant_type ?? "authorization_code"} for ${shop} failed: ${res.status} ${code ?? ""} ${String(j.error_description ?? text).slice(0, 200)}`);
+    throw new ShopifyTokenError(`shopify token ${res.status}`, res.status, code);
+  }
+  const now = Date.now();
+  return {
+    accessToken: j.access_token,
+    refreshToken: typeof j.refresh_token === "string" ? j.refresh_token : undefined,
+    expiresAt: typeof j.expires_in === "number" ? new Date(now + j.expires_in * 1000).toISOString() : undefined,
+    refreshExpiresAt: typeof j.refresh_token_expires_in === "number" ? new Date(now + j.refresh_token_expires_in * 1000).toISOString() : undefined,
+  };
+}
+
+/** Authorization code grant (Connect pressed inside the app). */
+export function shopifyExchangeCode(shop: string, code: string) {
+  return tokenRequest(shop, { code, expiring: "1" });
+}
+
+/** Token exchange: an App Bridge ID token for an expiring offline token. */
+export function shopifyTokenExchange(shop: string, idToken: string) {
+  return tokenRequest(shop, {
+    grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+    subject_token: idToken,
+    subject_token_type: "urn:ietf:params:oauth:token-type:id_token",
+    requested_token_type: "urn:shopify:params:oauth:token-type:offline-access-token",
+    expiring: "1",
+  });
+}
+
+/** A new token pair from the stored refresh token. */
+export function shopifyRefresh(shop: string, refreshToken: string) {
+  return tokenRequest(shop, { grant_type: "refresh_token", refresh_token: refreshToken });
+}
+
+/** Credentials as stored for a store: the token pair plus the shop domain. */
+export function shopifyCredentials(shop: string, t: ShopifyToken): Credentials {
+  return { externalId: shop, accessToken: t.accessToken, refreshToken: t.refreshToken, expiresAt: t.expiresAt, refreshExpiresAt: t.refreshExpiresAt };
+}
+
+/** True when the access token has less than five minutes left (or its expiry is unknown and a refresh token exists). */
+export function shopifyNeedsRefresh(creds: Credentials) {
+  if (!creds.refreshToken) return false;
+  if (!creds.expiresAt) return true;
+  return new Date(creds.expiresAt).getTime() - Date.now() < 5 * 60_000;
+}
+
+/**
+ * A short-lived, signed claim for a store that is installed but not yet linked to a brand. The
+ * embedded app hands it to the merchant's browser; /shopify/connected redeems it after sign-in.
+ * Only someone signed in to that store's admin can obtain one, and it can't be forged or altered.
+ */
+export function shopifyClaimToken(shop: string, ttlSeconds = 24 * 3600) {
+  const payload = Buffer.from(JSON.stringify({ shop, exp: Math.floor(Date.now() / 1000) + ttlSeconds })).toString("base64url");
+  return `${payload}.${claimSig(payload)}`;
+}
+export function shopifyVerifyClaim(token: string | null | undefined): string | null {
+  if (!token || !process.env.SHOPIFY_CLIENT_SECRET) return null;
+  const [payload, sig] = token.split(".");
+  if (!payload || !sig) return null;
+  const expected = Buffer.from(claimSig(payload));
+  const given = Buffer.from(sig);
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  try {
+    const c = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { shop?: string; exp?: number };
+    if (typeof c.exp !== "number" || c.exp < Date.now() / 1000) return null;
+    return shopifyCleanShop(c.shop ?? null);
+  } catch {
+    return null;
+  }
+}
+function claimSig(payload: string) {
+  return createHmac("sha256", process.env.SHOPIFY_CLIENT_SECRET!).update(`rc-claim:${payload}`).digest("base64url");
 }
 
 const PRODUCTS = `query($cursor: String) {

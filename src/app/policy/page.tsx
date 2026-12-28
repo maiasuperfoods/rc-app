@@ -17,7 +17,7 @@ export const metadata: Metadata = {
  *   what the AI features send  src/lib/davinci.ts, src/lib/spend-copilot.ts, src/lib/llm.ts
  */
 
-const UPDATED = "6 December 2026";
+const UPDATED = "28 December 2026";
 const CONTACT = process.env.SUPPORT_EMAIL ?? "admin@renaissancecommerce.com";
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -110,8 +110,9 @@ export default function PolicyPage() {
           <p>When you install the app, Shopify grants it the following read-only permissions, and these are the only store permissions the app requests:</p>
           <ul className="list-disc pl-5 space-y-1.5">
             <li>
-              <strong>Orders, including order history beyond the most recent 60 days</strong> — order totals, refunds, dates and the products and quantities on each order. We use these for
-              revenue, average order value, refund rate, cost of goods sold, and how your results change over time.
+              <strong>Orders from the most recent 60 days</strong> — order totals, refunds, dates and the products and quantities on each order. We use these for revenue, average
+              order value, refund rate, cost of goods sold, and how your results change over time. We keep the daily totals we compute, so your history builds up from the day you
+              connect.
             </li>
             <li>
               <strong>Products and variants</strong> — titles, SKUs and unit costs, used for margin per product.
@@ -194,7 +195,7 @@ export default function PolicyPage() {
           </ul>
           <p>
             None of these ever includes data about your individual customers; we do not hold any to send. Anthropic does not use content sent through its commercial API to train its
-            models. If you connect your own Anthropic API key, these requests run under your Anthropic account and its terms instead of ours.
+            models. AI features are included with your account at no extra charge.
           </p>
         </Section>
 

@@ -29,9 +29,9 @@ export default async function DaVinciPage() {
           body={
             key
               ? "Da Vinci is waiting on one piece of setup from your coach before it can answer from the course material."
-              : "Da Vinci needs a Claude API key before it can answer. Connect your own on the Connections page, or ask your coach to add one."
+              : "Da Vinci isn't available on your account yet. Your coach can switch it on."
           }
-          action={key ? { href: "/knowledge-base", label: "Browse the course" } : { href: "/integrations", label: "Open Connections" }}
+          action={key ? { href: "/knowledge-base", label: "Browse the course" } : { href: "/knowledge-base", label: "Browse the course" }}
         />
       )}
     </>

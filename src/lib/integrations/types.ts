@@ -7,6 +7,8 @@ export interface Credentials {
   apiKey?: string;
   externalId?: string; // shop domain, ad account id, account id
   expiresAt?: string;
+  /** Shopify: when the refresh token itself runs out (90 days, renewed on every refresh). */
+  refreshExpiresAt?: string;
 }
 
 export interface ShopifySync {

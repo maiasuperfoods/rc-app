@@ -22,7 +22,6 @@ export default async function IntegrationsPage() {
   const t = ctx.tenant!;
   const statuses = await ctx.db.integrations(t.id);
   const feeds = statuses.filter((s) => s.provider !== "anthropic");
-  const ai = statuses.find((s) => s.provider === "anthropic");
   return (
     <>
       <PendingShopifyInstall ctx={ctx} />
@@ -51,34 +50,6 @@ export default async function IntegrationsPage() {
           );
         })}
       </div>
-      <h2 className="text-sm font-semibold text-ink mt-6 mb-3">AI</h2>
-      <Card
-        title={
-          <span className="flex items-center gap-2">
-            Claude
-            <Pill tone="mute">optional</Pill>
-          </span>
-        }
-        hint="Your own Claude API key, so Da Vinci and the spend copilot run on your account."
-      >
-        <div className="text-xs text-mute mb-3">Powers: Da Vinci, the Spending Tracker copilot, Weekly Review commentary</div>
-        <p className="text-sm text-dim mb-3">
-          This one doesn&apos;t sync anything — it&apos;s a key, not a data feed. Connect your own and Anthropic bills your account for what you ask, usually a few cents a question. Leave it
-          unconnected and these features run on the program&apos;s key, which is shared across every student and can hit its limit. Create a key at{" "}
-          <a className="text-gold-soft hover:underline" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">
-            console.anthropic.com
-          </a>{" "}
-          under API keys. It is stored encrypted and never shown again.
-        </p>
-        {ai?.lastError && <div className="rounded-md bg-bad-dim text-bad text-sm px-3 py-2 mb-3">{ai.lastError}</div>}
-        <div className="flex items-center justify-between gap-3">
-          <div className="text-sm">
-            {ai?.connected ? <Pill tone="good">Using your key</Pill> : <Pill tone="mute">Using the program&apos;s key</Pill>}
-          </div>
-          <ConnectButton provider="anthropic" auth="key" connected={Boolean(ai?.connected)} needsReconnect={Boolean(ai?.lastError)} demo={ctx.demo} />
-        </div>
-      </Card>
-
       <Card title="Prefer a spreadsheet?" hint="CSV upload is the universal fallback for every connection." className="mt-4">
         <p className="text-sm text-dim">Export orders from Shopify, or your cash-flow sheet, and upload it on the Unit Economics or Inventory page. The format is the program&apos;s standard sheet; column names are matched automatically.</p>
       </Card>

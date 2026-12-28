@@ -12,10 +12,10 @@ export const dynamic = "force-dynamic";
  *   - App Bridge is loaded from Shopify's CDN as the FIRST script in <head>, synchronously (no
  *     async, defer or module), with the API key in the `shopify-api-key` meta tag. A framework
  *     script loader injects it wherever and however it likes.
- *   - The page authenticates with a session token. It asks App Bridge for one and sends it to
- *     /api/shopify/session, which verifies it and returns this store's connection status. The
- *     previous version was a static card that never talked to the server, so there was no
- *     session token for Shopify to see.
+ *   - The page authenticates with an ID token. It asks App Bridge for one and sends it to
+ *     /api/shopify/session, which verifies it, exchanges it for an access token when the store
+ *     has none (how a store connects: Shopify's managed install never redirects through OAuth),
+ *     and returns this store's connection status.
  *
  * The dashboards themselves are a full-screen workspace and open in their own window; this page
  * says whether the store is linked, how far its data has loaded, and opens them.
@@ -103,10 +103,10 @@ export async function GET(req: NextRequest) {
         '<button onclick="rcGo(\\'/integrations\\')">Open Connections</button>';
     } else if (d.state === "pending") {
       view.innerHTML =
-        '<span class="pill warn">One step left</span>' +
-        '<h1>Sign in to finish linking ' + store + '</h1>' +
-        '<p>The app is installed. Sign in with the email your coach invited and this store links to your account; its data starts loading straight away.</p>' +
-        '<button onclick="rcGo(\\'/login?next=%2Fshopify%2Fconnected\\')">Sign in to finish</button>';
+        '<span class="pill good">Installed</span>' +
+        '<h1>Sign in to link ' + store + '</h1>' +
+        '<p>The app is installed and has read access to this store. Sign in to your Renaissance Commerce account and the store links to it; orders, products and inventory start loading straight away.</p>' +
+        '<button onclick="rcGo(\'/shopify/connected?claim=' + encodeURIComponent(d.claim || "") + '\')">Sign in to finish</button>';
     } else {
       view.innerHTML =
         '<span class="pill warn">Not linked</span>' +
@@ -120,13 +120,23 @@ export async function GET(req: NextRequest) {
     view.innerHTML = '<span class="pill bad">Couldn&rsquo;t load</span><h1>We couldn&rsquo;t check this store</h1><p>' + esc(msg) + '</p><button onclick="location.reload()">Try again</button>';
   }
 
+  // Asks App Bridge for an ID token and sends it explicitly. When the server answers 401 with
+  // X-Shopify-Retry-Invalid-Session-Request, the token went stale on the way: get a new one, once.
+  async function call(retried) {
+    var token = await window.shopify.idToken();
+    var r = await fetch("/api/shopify/session", { headers: { Authorization: "Bearer " + token } });
+    if (r.status === 401 && !retried && r.headers.get("X-Shopify-Retry-Invalid-Session-Request")) return call(true);
+    return r;
+  }
+
   async function load() {
     try {
       if (!window.shopify || !window.shopify.idToken) return fail("Open this page from your Shopify admin.");
-      // A session token from App Bridge, sent explicitly. It proves which store's admin this is.
-      var token = await window.shopify.idToken();
-      var r = await fetch("/api/shopify/session", { headers: { Authorization: "Bearer " + token } });
-      if (!r.ok) return fail(r.status === 401 ? "Your session expired. Reload the page." : "Something went wrong on our side. Try again in a moment.");
+      var r = await call(false);
+      if (!r.ok) {
+        var body = null; try { body = await r.json(); } catch (e) {}
+        return fail(r.status === 401 ? "Your session expired. Reload the page." : (body && body.error) || "Something went wrong on our side. Try again in a moment.");
+      }
       render(await r.json());
     } catch (e) {
       fail("Something went wrong. Reload the page.");

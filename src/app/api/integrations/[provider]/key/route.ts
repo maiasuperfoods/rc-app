@@ -6,12 +6,12 @@ import { saveCredentials, type Provider } from "@/lib/integrations/store";
 import { tripleWhale } from "@/lib/integrations/triple-whale";
 import { lifetimely } from "@/lib/integrations/lifetimely";
 import { commslayer } from "@/lib/integrations/commslayer";
-import { anthropicConnector } from "@/lib/integrations/anthropic";
 import type { Credentials } from "@/lib/integrations/types";
 
 export const maxDuration = 300;
 
-const connectors = { triple_whale: tripleWhale, lifetimely, commslayer, anthropic: anthropicConnector } as const;
+// No "anthropic": AI runs on the program's key (see resolveAnthropicKey). DELETE still removes an old one.
+const connectors = { triple_whale: tripleWhale, lifetimely, commslayer } as const;
 
 /** Key-based connections: validate with a cheap read, then store encrypted. The key is never echoed back. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ provider: string }> }) {

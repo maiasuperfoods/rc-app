@@ -9,8 +9,8 @@
  * Backfill walks month by month and records progress so onboarding is never blocked.
  */
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { PROVIDERS, loadCredentials, markSync, type Provider } from "@/lib/integrations/store";
-import { shopify } from "@/lib/integrations/shopify";
+import { PROVIDERS, freshShopifyCredentials, loadCredentials, markSync, type Provider } from "@/lib/integrations/store";
+import { SHOPIFY_ORDER_HISTORY_DAYS, shopify } from "@/lib/integrations/shopify";
 import { meta } from "@/lib/integrations/meta";
 import { tripleWhale, tripleWhaleAdAttribution } from "@/lib/integrations/triple-whale";
 import { lifetimely } from "@/lib/integrations/lifetimely";
@@ -38,16 +38,23 @@ export async function runSync({ backfill = false, tenantId = null as string | nu
 }
 
 async function runOne(db: SupabaseClient, tenantId: string, provider: Provider, backfill: boolean) {
-  const creds = await loadCredentials(db, tenantId, provider);
+  let creds = await loadCredentials(db, tenantId, provider);
   if (!creds) return;
   const jobId = await startJob(db, tenantId, provider);
   try {
+    // Shopify tokens last an hour; refresh first so a long backfill doesn't run on a dying token.
+    if (provider === "shopify") creds = await freshShopifyCredentials(db, tenantId, creds);
     const today = new Date();
     const windows: [string, string][] = [];
     if (backfill) {
+      // Shopify only serves the last 60 days of orders (read_orders), so start there instead of
+      // asking for months that will always come back empty.
+      const floor = provider === "shopify" ? new Date(today.getTime() - SHOPIFY_ORDER_HISTORY_DAYS * 86400000) : null;
       for (let m = BACKFILL_MONTHS - 1; m >= 0; m--) {
-        const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - m, 1));
+        let start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - m, 1));
         const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - m + 1, 0));
+        if (floor && end < floor) continue;
+        if (floor && start < floor) start = floor;
         windows.push([iso(start), iso(end > today ? today : end)]);
       }
     } else {

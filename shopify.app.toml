@@ -20,13 +20,13 @@ application_url = "https://app.renaissancecommerce.com"
 embedded = true
 
 [access_scopes]
-# Read-only, and the smallest set that produces the dashboards. read_all_orders is needed for
-# lifetime-value cohorts, which look further back than the 60 days read_orders covers.
-# read_customers is used only for `order.customer { id, numberOfOrders }` — no customer PII is
-# requested, received or stored. read_locations was deliberately dropped: inventory levels are
-# summed without reading the location. Keep in step with SHOPIFY_SCOPE_LIST in
+# Read-only, and the smallest set that produces the dashboards. read_customers is used only for
+# `order.customer { id, numberOfOrders }` — no customer PII is requested, received or stored.
+# read_all_orders was dropped after App Store review (3.2.1): the app reads the last 60 days and
+# builds history in its own tables from then on. read_locations was dropped too: inventory levels
+# are summed without reading the location. Keep in step with SHOPIFY_SCOPE_LIST in
 # src/lib/integrations/shopify.ts.
-scopes = "read_orders,read_all_orders,read_products,read_inventory,read_customers"
+scopes = "read_orders,read_products,read_inventory,read_customers"
 
 [auth]
 redirect_urls = [ "https://app.renaissancecommerce.com/api/integrations/shopify/callback" ]

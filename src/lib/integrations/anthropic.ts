@@ -10,8 +10,6 @@
  * When a brand has no key of its own, the features fall back to the app's key if one is set.
  */
 
-import { supabaseAdmin } from "@/lib/supabase/server";
-import { loadCredentials } from "./store";
 import type { Credentials } from "./types";
 
 const API = "https://api.anthropic.com/v1/messages";
@@ -68,14 +66,10 @@ export const anthropicConnector = {
  * otherwise the app's. Returns null when neither exists, which the pages turn into an honest
  * "not switched on" rather than a failed request.
  */
-export async function resolveAnthropicKey(tenantId: string): Promise<ResolvedKey | null> {
-  try {
-    const creds = await loadCredentials(supabaseAdmin(), tenantId, "anthropic");
-    if (creds?.apiKey) return { key: creds.apiKey, source: "tenant" };
-  } catch (e) {
-    // A brand's own key failing to load should degrade to the app's key, not break the feature.
-    console.error("[anthropic:resolve]", e instanceof Error ? e.message : String(e));
-  }
+export async function resolveAnthropicKey(_tenantId: string): Promise<ResolvedKey | null> {
+  // AI features run on the program's key and are included with the account. Brands no longer
+  // bring their own: Shopify's App Store rules (1.2.1) don't allow an app to send merchants to an
+  // outside provider that bills them, and a brand key meant exactly that.
   const app = process.env.ANTHROPIC_API_KEY;
   return app ? { key: app, source: "app" } : null;
 }

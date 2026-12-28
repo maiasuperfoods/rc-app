@@ -4,7 +4,7 @@ import { getContext } from "@/lib/data";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { encrypt } from "@/lib/crypto";
 import { saveCredentials } from "@/lib/integrations/store";
-import { SHOPIFY_SCOPES, shopifyCleanShop, shopifyExchangeCode, shopifyVerifyQueryHmac } from "@/lib/integrations/shopify";
+import { SHOPIFY_SCOPES, shopifyCleanShop, shopifyCredentials, shopifyExchangeCode, shopifyVerifyQueryHmac } from "@/lib/integrations/shopify";
 import { metaExchangeCode, metaListAdAccounts } from "@/lib/integrations/meta";
 import { firstSync } from "@/lib/jobs/sync";
 
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
       const shop = shopifyCleanShop(url.searchParams.get("shop"));
       if (!shop) return fail("That store address isn't valid.");
       if (parsed.shop && parsed.shop !== shop) return fail("The store changed during sign-in. Please start again.");
-      const token = await shopifyExchangeCode(shop, code);
+      const creds = shopifyCredentials(shop, await shopifyExchangeCode(shop, code));
       // Has this store been connected before? Decides reinstall vs first install, below.
       const known = tenantId ? null : await tenantForShop(admin, shop);
 
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
         // Started inside the app by a signed-in student: check they still have the brand, then save.
         const ctx = await getContext();
         if (!ctx.tenants.some((t) => t.id === tenantId)) return fail("You don't have access to that brand.");
-        await saveCredentials(admin, tenantId, "shopify", { accessToken: token, externalId: shop });
+        await saveCredentials(admin, tenantId, "shopify", creds);
         await admin.from("shopify_pending_installs").delete().eq("shop", shop);
         after(() => firstSync(tenantId));
       } else if (known) {
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
         // new token straight back on it. Parking it for a manual re-link instead is the classic
         // reinstall failure — a returning merchant finds themselves at a sign-in wall holding a
         // connection they already made.
-        await saveCredentials(admin, known, "shopify", { accessToken: token, externalId: shop });
+        await saveCredentials(admin, known, "shopify", creds);
         await admin.from("shopify_pending_installs").delete().eq("shop", shop);
         reconnected = true;
         after(() => firstSync(known));
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
         // and let the next sign-in link it (see /shopify/connected and the Connections page).
         await admin.from("shopify_pending_installs").upsert({
           shop,
-          credentials_enc: encrypt(JSON.stringify({ accessToken: token, externalId: shop })),
+          credentials_enc: encrypt(JSON.stringify(creds)),
           scopes: SHOPIFY_SCOPES,
           claimed_at: null,
           claimed_tenant_id: null,
