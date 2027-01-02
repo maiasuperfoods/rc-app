@@ -20,19 +20,29 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   if (!sp.token_hash || !sp.type) redirect("/login?error=" + encodeURIComponent("That link is incomplete. Ask your coach for a new one."));
   const reset = sp.type === "recovery";
+  const signIn = sp.type === "magiclink";
   const form = (
     <form method="post" action="/auth/confirm/go" className="mt-6">
       <input type="hidden" name="token_hash" value={sp.token_hash} />
       <input type="hidden" name="type" value={sp.type} />
-      <input type="hidden" name="next" value={sp.next ?? "/auth/set-password"} />
-      <button className="btn btn-primary w-full justify-center">Continue</button>
+      <input type="hidden" name="next" value={sp.next ?? (signIn ? "/" : "/auth/set-password")} />
+      <button className="btn btn-primary w-full justify-center">{signIn ? "Sign in" : "Continue"}</button>
     </form>
   );
+  if (signIn) {
+    return (
+      <AuthFrame>
+        <h1 className="display text-3xl leading-9 mb-2">One click and you are in</h1>
+        <p className="text-sm text-dim">This is the sign-in link you asked for. It works once.</p>
+        {form}
+      </AuthFrame>
+    );
+  }
   if (reset) {
     return (
       <AuthFrame>
         <h1 className="display text-3xl leading-9 mb-2">Choose a new password</h1>
-        <p className="text-sm text-dim">Continue to set it. This link works once; if it has already been used, ask your coach for a fresh one.</p>
+        <p className="text-sm text-dim">Continue to set it. This link works once. If it has already been used, the sign-in page can email you a fresh one.</p>
         {form}
       </AuthFrame>
     );
@@ -60,7 +70,7 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Prom
       <h1 className="display text-4xl leading-10 mt-2">Welcome. Your brand is ready for you.</h1>
       <p className="text-sm text-dim mt-3">Your coach has set up your workspace. Setup takes about 10 minutes and you can stop and come back at any point.</p>
       {form}
-      <p className="text-xs text-mute mt-4">This link works once. If it has expired or was already used, ask your coach to send a new invite.</p>
+      <p className="text-xs text-mute mt-4">This link works once. If it has expired or was already used, the sign-in page can email you a fresh one.</p>
     </AuthFrame>
   );
 }

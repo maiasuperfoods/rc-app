@@ -11,6 +11,7 @@ const COACH: NavSection = {
   href: "/admin",
   items: [
     { href: "/admin", label: "Students" },
+    { href: "/admin/success", label: "Student success" },
     { href: "/admin/calls", label: "Calls" },
     { href: "/admin/access", label: "Invites and access" },
     { href: "/admin/referrals", label: "Referrals", badge: "referrals" },

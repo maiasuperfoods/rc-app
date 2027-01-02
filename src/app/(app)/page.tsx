@@ -140,9 +140,38 @@ export default async function TodayPage() {
           </Link>
         </Card>
       </div>
+
+      <nav aria-label="Everything in your workspace" className="pt-2">
+        <div className="label mb-2">Everything in your workspace</div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {PLACES.map((g) => (
+            <div key={g.title} className="card p-4">
+              <div className="text-sm font-semibold text-ink">{g.title}</div>
+              <p className="text-xs text-mute mt-0.5">{g.what}</p>
+              <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5">
+                {g.links.map(([href, label]) => (
+                  <li key={href}>
+                    <Link href={href} className="text-sm text-gold-soft hover:underline">{label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }
+
+/** The home page doubles as a map: every page a student has, grouped the way the top bar groups them. */
+const PLACES: { title: string; what: string; links: [string, string][] }[] = [
+  { title: "Roadmap", what: "The path through the program, and your next step on it.", links: [["/roadmap", "Roadmap"]] },
+  { title: "Numbers", what: "What happened last week, what an order earns you, and where cash is heading.", links: [["/wbr", "Weekly brief"], ["/unit-economics", "Profit per order"], ["/forecast", "Forecast and cash"], ["/spend", "Daily spend"], ["/inventory", "Stock"]] },
+  { title: "Brand and creative", what: "Who you sell to, and which ads are winning.", links: [["/creative", "Creative board"], ["/brand-book", "Brand Book"]] },
+  { title: "Coaching", what: "Your goal, your calls and what was agreed on them.", links: [["/coaching", "Coaching"]] },
+  { title: "Learn", what: "The course, Da Vinci, and the vaults of proven pages and funnels.", links: [["/knowledge-base", "Course"], ["/da-vinci", "Da Vinci"], ["/resources", "Resources"], ["/resources/partners", "Partner program"]] },
+  { title: "You", what: "Your details, how you sign in, and what is connected.", links: [["/account", "My account"], ["/integrations", "Settings and connections"]] },
+];
 
 function headline(hasData: boolean, n: number, name?: string) {
   const who = name ? `, ${name}` : "";

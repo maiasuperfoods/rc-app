@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getContext } from "@/lib/data";
 import { Pill, timeAgo } from "@/components/ui";
 import { ShopifyConnect } from "@/components/shopify-connect";
+import { HistoryProgress } from "@/components/history-progress";
 import type { IntegrationStatus } from "@/lib/types";
 import { ConnectButton } from "./connect";
 import { PendingShopifyInstall } from "./pending";
@@ -30,7 +31,7 @@ function headline(feeds: IntegrationStatus[]) {
   const on = feeds.filter((s) => s.connected);
   if (on.length === 0) return "Nothing is connected yet";
   const broken = on.filter((s) => s.lastError).length;
-  const loading = on.some((s) => s.backfillProgress != null);
+  const loading = on.some((s) => s.backfillProgress != null && s.backfillProgress < 1);
   const last = on.map((s) => s.lastSyncAt).filter(Boolean).sort().pop() ?? null;
   const fresh = loading ? "Your history is still loading" : last ? `Your data was updated ${timeAgo(last)}` : "Your first sync has not finished yet";
   return broken ? `${fresh}, and ${broken === 1 ? "one source needs" : `${broken} sources need`} you` : fresh;
@@ -44,7 +45,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const byProvider = new Map(statuses.map((s) => [s.provider, s]));
   const feeds = ORDER.map((p) => byProvider.get(p)).filter((s): s is IntegrationStatus => Boolean(s));
   const broken = feeds.filter((s) => s.connected && s.lastError);
-  const loading = feeds.filter((s) => s.connected && s.backfillProgress != null);
+  const loading = feeds.filter((s) => s.connected && s.backfillProgress != null && s.backfillProgress < 1);
 
   return (
     <div className="space-y-5">
@@ -71,27 +72,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
         );
       })}
 
-      {loading.map((s) => {
-        const p = PROVIDERS[s.provider as Feed];
-        const pct = Math.round((s.backfillProgress ?? 0) * 100);
-        return (
-          <section key={s.provider} className="card p-5" aria-label={`${p.name} history loading`}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div className="text-ink font-medium">{p.name} is connected. Loading your history, {pct}% done.</div>
-              <div className="text-xs text-mute">Updates by itself</div>
-            </div>
-            <div className="h-1.5 bg-hover rounded-full overflow-hidden mt-3"><div className="h-full bg-gold" style={{ width: `${pct}%` }} /></div>
-            <p className="text-sm text-dim mt-3">
-              You do not need to keep this page open. Recent days load first, so pages fill in as their data arrives.{" "}
-              {s.provider === "shopify" && (
-                <>
-                  <Link href="/unit-economics" className="text-gold-soft underline underline-offset-2">Profit per order</Link> is ready to use now.
-                </>
-              )}
-            </p>
-          </section>
-        );
-      })}
+      {loading.length > 0 && <HistoryProgress initial={loading.map((s) => ({ provider: s.provider, progress: s.backfillProgress ?? 0 }))} />}
 
       <section className="card divide-y divide-line" aria-label="Connections">
         <div className="px-5 py-3 label">Connections</div>

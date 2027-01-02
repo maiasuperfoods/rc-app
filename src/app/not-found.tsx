@@ -9,6 +9,7 @@ const PLACES: [string, string, string][] = [
   ["/unit-economics", "Profit per order", "Used to be called Unit Economics"],
   ["/knowledge-base", "Course", "Used to be called the Knowledge Base"],
   ["/integrations", "Settings and connections", "Under your name, top right"],
+  ["/account", "My account", "Under your name, top right"],
 ];
 
 export default function NotFound() {

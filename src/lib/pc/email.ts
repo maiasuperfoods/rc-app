@@ -116,3 +116,34 @@ export function sendAssistantInvite({ email, name, setPasswordUrl, appUrl }: { e
       <p>Then sign in at <a href="${appUrl}" style="color:#9a7b2f">${appUrl}</a> with this email address.</p>`),
   });
 }
+
+/** Asked for from the sign-in page: one button that signs the person in, no password. */
+export function sendSignInLink({ email, url }: { email: string; url: string }) {
+  return send({
+    to: email,
+    replyTo: ADMIN(),
+    subject: "Your sign-in link for Renaissance Commerce",
+    html: platformShell(`
+      <h2 style="margin:0 0 12px">Sign in to Renaissance Commerce</h2>
+      <p>You asked for a sign-in link. Use the button and you are in; there is no password to type.</p>
+      ${button(url, "Sign in")}
+      <p style="color:#777;font-size:12px">If you did not ask for this, ignore this email. Nobody can sign in without opening it.</p>`),
+  });
+}
+
+/** A signed-in person whose email is on no brand pressed "Tell my coach". Goes to the admin inbox. */
+export function sendNotLinkedNotice({ email, name }: { email: string; name: string | null }) {
+  const who = esc(email);
+  return send({
+    to: ADMIN(),
+    replyTo: email,
+    subject: `${email} is signed in but not linked to a brand`,
+    html: `
+      <div style="font-family:Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;color:#111">
+        <p style="letter-spacing:.18em;font-size:11px;color:#9a7b2f;font-weight:700">RENAISSANCE COMMERCE</p>
+        <h2 style="margin:0 0 12px">${who} is waiting to be added to a brand</h2>
+        <p>${name ? `${esc(name)} (${who})` : who} signed in to the platform, but that email is not on any brand, so they see a holding page.</p>
+        <p>To let them in: open Coach, then Invites and access, and invite <b>${who}</b> to their brand. If they were invited under a different address, reply to tell them which one to use.</p>
+      </div>`,
+  });
+}

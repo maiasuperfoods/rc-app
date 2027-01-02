@@ -4,6 +4,8 @@ import { Wizard } from "./wizard";
 import { Logo } from "@/components/logo";
 import { getTheme } from "@/lib/theme";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { setupPrefill } from "@/lib/pc/setup";
+import { TellCoach } from "./tell-coach";
 
 export const dynamic = "force-dynamic";
 
@@ -42,9 +44,12 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
             Nothing is wrong with your account. Nobody has added <span className="text-ink">{ctx.user.email}</span> to a brand, or you were invited with a different email.
           </p>
           <div className="card divide-y divide-line mt-7">
-            <div className="p-5">
-              <div className="text-ink font-medium">Tell your coach</div>
-              <p className="text-sm text-mute mt-1">Send them this address, <span className="text-ink">{ctx.user.email}</span>, and ask them to add it to your brand. You will get in the next time you open this page.</p>
+            <div className="p-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-56 flex-1">
+                <div className="text-ink font-medium">Tell your coach</div>
+                <p className="text-sm text-mute mt-1">Sends the coaching team this address and a note that you are waiting. You get in the next time you open this page after they add you.</p>
+              </div>
+              <TellCoach />
             </div>
             <div className="p-5 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-56 flex-1">
@@ -66,9 +71,9 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
 
   const startNew = sp.new === "1" || !ctx.tenant;
   const t = startNew ? null : ctx.tenant;
-  const [integrations, skus, offers, costs] = t
-    ? await Promise.all([ctx.db.integrations(t.id), ctx.db.skus(t.id), ctx.db.offers(t.id), ctx.db.costInputs(t.id)])
-    : [[], [], [], null];
+  const [integrations, skus, offers, costs, prefill] = t
+    ? await Promise.all([ctx.db.integrations(t.id), ctx.db.skus(t.id), ctx.db.offers(t.id), ctx.db.costInputs(t.id), ctx.demo ? null : setupPrefill(t.pcStudentId)])
+    : [[], [], [], null, null];
   const asked = Number(sp.step);
   const initialStep = !t ? 1 : Number.isInteger(asked) && asked >= 0 ? asked : 0;
   const firstName = ctx.user.name?.trim().split(/\s+/)[0] || null;
@@ -77,7 +82,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     <div className="min-h-screen">
       <Bar><ThemeToggle initial={theme} compact /></Bar>
       <div className="max-w-4xl mx-auto px-5 py-8 md:py-10">
-        <Wizard key={t?.id ?? "new"} tenant={t} integrations={integrations} skus={skus} offers={offers} costs={costs} demo={ctx.demo} firstName={firstName} initialStep={initialStep} />
+        <Wizard key={t?.id ?? "new"} tenant={t} integrations={integrations} skus={skus} offers={offers} costs={costs} demo={ctx.demo} firstName={firstName} initialStep={initialStep} prefill={prefill} />
       </div>
     </div>
   );

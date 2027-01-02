@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { Field, Pill, fmtMoney, fmtPct } from "@/components/ui";
 import { ShopifyConnect } from "@/components/shopify-connect";
+import { HistoryProgress } from "@/components/history-progress";
+import type { SetupPrefill } from "@/lib/pc/setup";
 import type { CostInputs, IntegrationStatus, Offer, Sku, Tenant } from "@/lib/types";
 import { createBrand, saveCostInputs, saveOffers, saveSkus, updateTenant } from "@/app/actions";
 import { computeUnitEconomics } from "@/lib/calc/unit-economics";
@@ -31,14 +33,25 @@ interface Props {
   demo: boolean;
   firstName: string | null;
   initialStep: number;
+  prefill: SetupPrefill | null;
 }
 
-export function Wizard({ tenant, integrations, skus: s0, offers: o0, costs: c0, demo, firstName, initialStep }: Props) {
+export function Wizard({ tenant, integrations, skus: s0, offers: o0, costs: c0, demo, firstName, initialStep, prefill }: Props) {
   const router = useRouter();
   const [step, setStep] = useState(Math.min(Math.max(initialStep, 0), STEPS.length - 1));
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [brand, setBrand] = useState({ name: tenant?.name ?? "", domain: tenant?.domain ?? "", stage: tenant?.stage ?? ("validation" as Tenant["stage"]), revenue: "", spend: "" });
+  const intake = prefill?.intake ?? null;
+  const [brand, setBrand] = useState({
+    name: tenant?.name ?? "",
+    domain: tenant?.domain ?? intake?.storeUrl ?? "",
+    stage: tenant?.stage ?? ("validation" as Tenant["stage"]),
+    revenue: intake?.revenue30d != null ? String(intake.revenue30d) : "",
+    spend: intake?.adSpend30d != null ? String(intake.adSpend30d) : "",
+  });
+  const intakeDate = intake?.answeredOn ? new Date(intake.answeredOn).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : null;
+  const seeded = Boolean(intake) && (s0.length > 0 || o0.length > 0);
+  const loadingSources = integrations.filter((i) => i.connected && i.backfillProgress != null && i.backfillProgress < 1).map((i) => ({ provider: i.provider, progress: i.backfillProgress ?? 0 }));
   const [skus, setSkus] = useState<Sku[]>(s0.length ? s0 : [blankSku()]);
   const [costs, setCosts] = useState<CostInputs>(c0 ?? { tenantId: "", ...DEFAULT_COSTS });
   const [offers, setOffers] = useState<Offer[]>(o0.length ? o0 : [{ id: uid(), tenantId: "", name: "", price: 0, skuId: "", unitsShipped: 1, isDefault: true }]);
@@ -140,7 +153,7 @@ export function Wizard({ tenant, integrations, skus: s0, offers: o0, costs: c0, 
         <section className="card p-6 md:p-8">
           <h1 className="display text-4xl leading-10">{firstName ? `Welcome, ${firstName}.` : "Welcome."}</h1>
           <p className="text-dim mt-3 max-w-xl">
-            {tenant ? `${tenant.name} is set up.` : "Let's set up your brand."} By the end of this you will know the most you can pay for a new customer, which is the number every ad decision comes back to.
+            {tenant ? `${tenant.name} is set up.` : "Let's set up your brand."} {intake ? "We already have your intake answers, so you only confirm them. " : ""}By the end of this you will know the most you can pay for a new customer, which is the number every ad decision comes back to.
           </p>
           <ul className="mt-6 divide-y divide-line border-y border-line">
             {[
@@ -167,7 +180,7 @@ export function Wizard({ tenant, integrations, skus: s0, offers: o0, costs: c0, 
       {step === 1 && (
         <section className="card p-6 md:p-8">
           <h1 className="display text-3xl leading-9">{tenant ? "Is this still right?" : "Tell us about your brand"}</h1>
-          <p className="text-dim text-sm mt-2">{tenant ? "Your coach set this up when they invited you. Change anything that has moved." : "Two minutes. You can change all of it later."}</p>
+          <p className="text-dim text-sm mt-2">{intake ? `Filled in from the intake you completed${intakeDate ? ` (last updated ${intakeDate})` : ""}. Change anything that has moved.` : tenant ? "Your coach set this up when they invited you. Change anything that has moved." : "Two minutes. You can change all of it later."}</p>
           <div className="grid md:grid-cols-2 gap-4 mt-6">
             <Field label="Brand"><input className="input" value={brand.name} placeholder="Glowbright Labs" onChange={(e) => setBrand({ ...brand, name: e.target.value })} /></Field>
             <Field label="Website"><input className="input" value={brand.domain} placeholder="glowbrightlabs.com" onChange={(e) => setBrand({ ...brand, domain: e.target.value })} /></Field>
@@ -212,12 +225,7 @@ export function Wizard({ tenant, integrations, skus: s0, offers: o0, costs: c0, 
               {shopify?.connected ? <Pill tone="good">Connected</Pill> : demo ? <Pill tone="mute">Off in the demo</Pill> : null}
             </div>
             {shopify?.connected ? (
-              shopify.backfillProgress != null && (
-                <div className="mt-3">
-                  <div className="text-xs text-dim mb-1">Loading your history, {Math.round(shopify.backfillProgress * 100)}% done. You do not need to wait here.</div>
-                  <div className="h-1.5 bg-hover rounded-full overflow-hidden"><div className="h-full bg-gold" style={{ width: `${shopify.backfillProgress * 100}%` }} /></div>
-                </div>
-              )
+              null
             ) : (
               !demo && <div className="mt-4"><ShopifyConnect returnTo={RETURN_TO} /></div>
             )}
@@ -227,6 +235,7 @@ export function Wizard({ tenant, integrations, skus: s0, offers: o0, costs: c0, 
             <OtherSource name="Meta Ads" what="Unlocks the creative board: winners, fatigue and hit rate" status={integrations.find((i) => i.provider === "meta")} demo={demo} action={<a className="btn btn-ghost" href={`/api/integrations/meta/start?return=${encodeURIComponent(RETURN_TO)}`}>Connect</a>} />
             <OtherSource name="Triple Whale" what="Adds ad spend and cost per new customer. Optional" status={integrations.find((i) => i.provider === "triple_whale")} demo={demo} action={<a className="btn btn-ghost" href="/integrations#triple_whale">Add key</a>} />
           </div>
+          {loadingSources.length > 0 && <div className="mt-3 rounded-xl border border-line p-4"><HistoryProgress initial={loadingSources} compact /></div>}
           <p className="text-xs text-mute mt-3">Every connection can be added later under your name, in Settings and connections. Profit per order works without any of them.</p>
 
           <Nav back={() => go(1)}>
@@ -240,6 +249,7 @@ export function Wizard({ tenant, integrations, skus: s0, offers: o0, costs: c0, 
           <div className="card p-6 md:p-8">
             <h1 className="display text-3xl leading-9">What does one unit cost you?</h1>
             <p className="text-dim text-sm mt-2">Landed cost is product plus inbound shipping and duties, for one unit. A rough number is fine and you can refine it later in Profit per order.</p>
+            {seeded && <p className="text-sm text-ink bg-gold-dim rounded-lg px-3 py-2 mt-3">Your products and offers came from your intake. The one thing still missing is what each unit costs you.</p>}
 
             <div className="label mt-6 mb-2">Products</div>
             <div className="space-y-2">
@@ -318,6 +328,24 @@ export function Wizard({ tenant, integrations, skus: s0, offers: o0, costs: c0, 
             <li className="py-3"><span className="text-ink">Every Monday you get a weekly brief.</span> <span className="text-dim">{shopify?.connected ? "The first one arrives once your history has loaded." : "It starts the Monday after Shopify is connected."}</span></li>
             <li className="py-3"><span className="text-ink">If something stops syncing, you are told.</span> <span className="text-dim">So is your coach.</span></li>
           </ul>
+          {prefill && (prefill.nextCall || prefill.bookingUrl) && (
+            <div className="mt-5 rounded-xl border border-gold/50 p-4 flex flex-wrap items-center justify-between gap-3">
+              {prefill.nextCall ? (
+                <div>
+                  <div className="text-ink font-medium">Your next coaching call is booked</div>
+                  <div className="text-sm text-mute">{new Date(prefill.nextCall).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}{prefill.coach ? ` with ${prefill.coach}` : ""}. Your numbers will be open on the call.</div>
+                </div>
+              ) : (
+                <>
+                  <div className="min-w-56 flex-1">
+                    <div className="text-ink font-medium">Book your first coaching call</div>
+                    <div className="text-sm text-mute">45 minutes{prefill.coach ? ` with ${prefill.coach}` : ""}. Your coach will have your intake and your numbers open. Opens your booking page in a new tab.</div>
+                  </div>
+                  <a className="btn btn-secondary" href={prefill.bookingUrl!} target="_blank" rel="noreferrer">Pick a time</a>
+                </>
+              )}
+            </div>
+          )}
           <Nav back={() => go(3)}>
             <button className="btn btn-ghost" disabled={pending} onClick={() => finish("/coaching")}>Go to coaching</button>
             <button className="btn btn-primary" disabled={pending} onClick={() => finish("/")}>{pending ? "Opening…" : "Go to Today"}</button>

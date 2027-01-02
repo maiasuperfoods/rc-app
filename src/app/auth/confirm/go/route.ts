@@ -19,5 +19,6 @@ export async function POST(req: NextRequest) {
     const { error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type });
     if (!error) return NextResponse.redirect(new URL(safeNext, url.origin), 303);
   }
-  return NextResponse.redirect(new URL("/login?error=" + encodeURIComponent("That link has expired or was already used. Ask your coach for a new one."), url.origin), 303);
+  // The sign-in page can replace the link by itself: it emails a fresh one to the address typed there.
+  return NextResponse.redirect(new URL("/login?expired=1", url.origin), 303);
 }

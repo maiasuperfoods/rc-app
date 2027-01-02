@@ -53,7 +53,7 @@ export class SupabaseSource implements DataSource {
     const { data } = await this.db.auth.getUser();
     const u = data.user;
     if (!u) return null;
-    return { id: u.id, email: u.email ?? "", name: (u.user_metadata?.full_name as string) || u.email?.split("@")[0] || "You" };
+    return { id: u.id, email: u.email ?? "", name: (u.user_metadata?.full_name as string) || (u.user_metadata?.name as string) || u.email?.split("@")[0] || "You" };
   }
   async memberships(userId: string): Promise<Membership[]> {
     const rows = await this.q<Row[]>(this.db.from("tenant_members").select("tenant_id,user_id,role").eq("user_id", userId));

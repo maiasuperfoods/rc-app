@@ -5,6 +5,10 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { supabaseServer } from "@/lib/supabase/server";
 import { adminApi } from "@/lib/admin-api";
 import { getContext } from "@/lib/data";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { authUserByEmail, throttled } from "@/lib/supabase/users";
+import { appOrigin } from "@/lib/app-origin";
+import { sendSignInLink } from "@/lib/pc/email";
 
 /**
  * One form, two kinds of account:
@@ -61,4 +65,41 @@ export async function setPassword(_: unknown, form: FormData): Promise<{ error?:
     if (error) return { error: error.message };
   }
   redirect("/");
+}
+
+/**
+ * Emails a link that signs a student in without a password. The answer is the same whether or not
+ * the address has an account, so the form cannot be used to find out who is a customer.
+ *
+ * Students and referral assistants only. A coach's account here is a shadow of their Renaissance
+ * OS login; signing it in by email would skip the check that they are still a coach there, so
+ * coaches keep using their password.
+ */
+export async function emailSignInLink(_: unknown, form: FormData): Promise<{ sent?: string; error?: string }> {
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter the email you sign in with." };
+  const raw = String(form.get("next") ?? "");
+  const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+  try {
+    const user = await authUserByEmail(email);
+    if (user) {
+      const admin = supabaseAdmin();
+      const { data: roles } = await admin.from("app_roles").select("role").eq("user_id", user.id).limit(1);
+      const isCoach = (roles ?? []).length > 0;
+      // One email a minute per account, so the form cannot be used to flood someone's inbox.
+      if (!isCoach && !(await throttled(user, "signin_link_at", 60))) {
+        const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+        if (error) throw new Error(error.message);
+        const url = new URL("/auth/confirm", appOrigin());
+        url.searchParams.set("token_hash", data.properties.hashed_token);
+        url.searchParams.set("type", data.properties.verification_type ?? "magiclink");
+        url.searchParams.set("next", next);
+        await sendSignInLink({ email, url: url.toString() });
+      }
+    }
+  } catch (e) {
+    console.error("[login] sign-in link failed:", e);
+    return { error: "We could not send the link just now. Try again in a minute, or use your password." };
+  }
+  return { sent: email };
 }

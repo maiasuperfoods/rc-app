@@ -35,14 +35,12 @@ function AccountMenu({ ctx, theme, showSettings }: { ctx: AppContext; theme: The
           <div className="truncate text-dim">{ctx.user.name}</div>
           <div className="truncate">{ctx.user.email}</div>
         </div>
+        <Link href="/account" className="nav-link">
+          My account
+        </Link>
         {showSettings && (
           <Link href="/integrations" className="nav-link">
             Settings and connections
-          </Link>
-        )}
-        {!ctx.demo && (
-          <Link href="/auth/set-password" className="nav-link">
-            Change password
           </Link>
         )}
         <div className="px-1 py-1">
