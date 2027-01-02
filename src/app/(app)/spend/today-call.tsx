@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ForecastResult } from "@/lib/calc/forecast";
-import type { SpendStatus, Tracker } from "@/lib/calc/spend-tracker";
+import { STATUS, type SpendStatus, type Tracker } from "@/lib/calc/spend-tracker";
 
 const CALL: Record<SpendStatus, { word: string; tone: string; lead: (t: string) => string }> = {
   scaling: { word: "Push", tone: "text-good", lead: (t) => `Push past ${t} today. The return is holding above target.` },
@@ -35,6 +35,8 @@ export function TodayCall({ tracker, result, today, currency }: { tracker: Track
     label: i === 0 ? `Now, to ${utc(w.end)}` : `Week of ${utc(w.start)}`,
     daily: result.lines.reduce((a, l) => a + (l.weeks[w.idx - 1]?.spend ?? 0), 0) / Math.max(1, w.activeDays),
   }));
+  // The last seven days up to yesterday, newest first, for the phone list.
+  const recent = tracker.rows.filter((r) => r.date < today && r.date >= tracker.modelStart).slice(-7).reverse();
   const ramp = ahead.length > 1 ? ahead[ahead.length - 1].daily - ahead[0].daily : 0;
 
   return (
@@ -74,6 +76,28 @@ export function TodayCall({ tracker, result, today, currency }: { tracker: Track
             {yRow && !yRow.hasActuals && yesterday >= tracker.modelStart && <p className="rounded-lg bg-gold-dim text-ink px-3 py-2">Yesterday, {utc(yesterday)}, is not entered yet. <a href={`#day-${yesterday}`} className="underline underline-offset-2">Enter it below</a> and today&apos;s call uses it.</p>}
             {(s.status === "fix-roas" || s.status === "cut-back") && <p>The fastest fix is turning off the ads that are losing. <Link href="/creative" className="text-gold-soft underline underline-offset-2">See them on the creative board</Link></p>}
           </div>
+        </section>
+      )}
+
+      {recent.length > 0 && (
+        <section className="md:hidden card divide-y divide-line" aria-label="Recent days">
+          <div className="px-4 py-3 label">Recent days</div>
+          {recent.map((r) => {
+            const st = STATUS[r.total.status];
+            return (
+              <a key={r.date} href={`#day-${r.date}`} className="px-4 py-3 flex items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block text-ink">{r.weekday} {r.label}</span>
+                  <span className="block text-sm text-mute tabular-nums">
+                    {r.total.actualSpend != null ? `${money(r.total.actualSpend)} of ${money(r.total.targetSpend)}` : `Plan ${money(r.total.targetSpend)}`}
+                    {r.total.actualRoas != null ? ` · ${r.total.actualRoas.toFixed(1)}×` : ""}
+                  </span>
+                </span>
+                <span className={`pill ${st.tone === "good" ? "pill-good" : st.tone === "warn" ? "pill-warn" : st.tone === "bad" ? "pill-bad" : "pill-mute"} shrink-0`}>{r.hasActuals ? st.short : "Not entered"}</span>
+              </a>
+            );
+          })}
+          <div className="px-4 py-3 text-xs text-mute">Tap a day to enter or change it in the table below.</div>
         </section>
       )}
 

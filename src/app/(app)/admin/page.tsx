@@ -45,7 +45,29 @@ export default async function AdminPage() {
           </div>
         </Card>
       ) : (
-        <Card>
+        <>
+        <section className="md:hidden space-y-3" aria-label="Students">
+          {rows.map((r) => {
+            const s = r.snap; const st = r.student;
+            const m = s?.week.metrics;
+            const red = s ? s.flags.filter((f) => f.severity === "red").length : 0;
+            const broken = s ? s.integrations.filter((i) => i.connected && i.lastError).length : 0;
+            const notes = [st?.overdueActions ? `${st.overdueActions} overdue` : st?.openActions ? `${st.openActions} open` : null, broken ? `${broken} connection${broken === 1 ? "" : "s"} broken` : null, st ? (st.nextCall ? `call ${fmtDT(st.nextCall)}` : "no call booked") : null].filter(Boolean);
+            return (
+              <Link key={r.key} href={r.href} className="card p-4 block active:bg-hover">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0"><div className="text-ink font-medium truncate">{r.name}</div><div className="text-xs text-mute truncate">{[r.sub, s ? STAGE[s.tenant.stage] : null].filter(Boolean).join(" · ") || "—"}</div></div>
+                  {st ? <Pill tone={statusTone(st.status)}>{st.status}</Pill> : red ? <Pill tone="bad">{red} red</Pill> : <Pill tone="mute">no program record</Pill>}
+                </div>
+                <div className="flex items-baseline justify-between gap-3 mt-2.5">
+                  <span className="text-sm text-dim">{notes.join(" · ") || "Nothing open"}</span>
+                  <span className="text-sm text-ink tabular-nums whitespace-nowrap">{s && s.daily.length && m ? `${fmtMoney(m.revenue)} / wk` : ""}</span>
+                </div>
+              </Link>
+            );
+          })}
+        </section>
+        <Card className="hidden md:block">
           <div className="overflow-x-auto">
             <table className="table">
               <thead><tr><th>Student</th><th>Program</th><th>Intake</th><th>Platform</th><th>Joined</th><th>Last call</th><th>Next call</th><th className="num">Open items</th><th className="num">Rev / wk</th><th>Flags</th><th>Connections</th></tr></thead>
@@ -75,6 +97,7 @@ export default async function AdminPage() {
             </table>
           </div>
         </Card>
+        </>
       )}
       {coaching && (
         <Card title="Add a student manually" hint="For someone who joins outside the signing flow. They start as 'signed'; mark them paid from their Profile tab." className="mt-4">

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, BarChart3, BookOpen, Home, Map, MessagesSquare, Palette, Users, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, BarChart3, BookOpen, Home, Map, MessagesSquare, Palette, Users, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { locate, type NavSection } from "@/lib/nav";
 import type { KbNavTree as KbNavTreeData } from "@/lib/kb";
@@ -27,9 +27,20 @@ export function SectionPages({ sections, pendingReferrals = 0 }: { sections: Nav
   const path = usePathname();
   const { section, item } = locate(sections, path);
   if (!section?.items) return null;
+  // On a phone a section with a hub page shows one back link instead of a row of pills: the hub
+  // lists the section's pages, so the pills would only repeat it.
+  const onHub = section.hub != null && path === section.hub;
   return (
-    <nav aria-label={section.label} className="border-b border-line bg-elev">
-      <div className="mx-auto max-w-[1400px] px-4 md:px-10 py-2 flex gap-1.5 overflow-x-auto">
+    <nav aria-label={section.label} className={`border-b border-line bg-elev ${onHub ? "hidden md:block" : ""}`}>
+      {section.hub && !onHub && (
+        <div className="md:hidden px-2 py-1">
+          <Link href={section.hub} className="inline-flex items-center gap-0.5 min-h-10 px-2 text-sm text-gold-soft">
+            <ChevronLeft size={18} strokeWidth={1.75} aria-hidden />
+            {section.label}
+          </Link>
+        </div>
+      )}
+      <div className={`mx-auto max-w-[1400px] px-4 md:px-10 py-2 gap-1.5 overflow-x-auto ${section.hub ? "hidden md:flex" : "flex"}`}>
         {section.items.map((i) =>
           i.external ? (
             <a key={i.href} href={i.href} target="_blank" rel="noopener" className="subnav-pill">
@@ -63,7 +74,7 @@ export function BottomTabs({ sections }: { sections: NavSection[] }) {
   return (
     <nav aria-label="Main" className="md:hidden fixed bottom-0 inset-x-0 z-30 flex border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
       {tabs.map((s) => (
-        <Link key={s.id} href={s.href} aria-current={section?.id === s.id ? "page" : undefined} className={`bottom-tab ${section?.id === s.id ? "active" : ""}`}>
+        <Link key={s.id} href={s.hub ?? s.href} aria-current={section?.id === s.id ? "page" : undefined} className={`bottom-tab ${section?.id === s.id ? "active" : ""}`}>
           <Icon id={s.id} />
           <span>{s.short ?? s.label}</span>
         </Link>

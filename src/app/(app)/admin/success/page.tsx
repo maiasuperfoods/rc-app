@@ -144,7 +144,43 @@ export default async function StudentSuccessPage({ searchParams }: { searchParam
         </div>
       </div>
 
-      <section className="card" aria-label="Students">
+      <section className="md:hidden space-y-3" aria-label="Students">
+        {rows.length === 0 && <div className="card p-6 text-center text-mute">Nobody in this group.</div>}
+        {rows.map((r) => {
+          const s = r.snap;
+          const has = Boolean(s && s.daily.length > 0);
+          const m = s?.week.metrics;
+          const limit = s?.ue.blended?.allowableCac ?? null;
+          const d = has && m && s!.week.previous.revenue > 0 ? pctChange(m.revenue, s!.week.previous.revenue) : null;
+          const hits = r.kpis.filter((k) => k.state === "hit").length;
+          const judged = r.kpis.filter((k) => k.state !== "na").length;
+          return (
+            <Link key={r.key} href={r.href} className="card p-4 block active:bg-hover">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-ink font-medium truncate">{r.name}</div>
+                  <div className="text-xs text-mute truncate">{[r.brand, r.stage].filter(Boolean).join(" · ") || "—"}</div>
+                </div>
+                <Pill tone={HEALTH[r.health].tone}>{HEALTH[r.health].label}</Pill>
+              </div>
+              <dl className="grid grid-cols-3 gap-2 mt-3">
+                <div><dt className="text-[11px] text-mute">Revenue / wk</dt><dd className="text-ink font-semibold tabular-nums">{has && m ? fmtMoney(m.revenue) : "—"}</dd><dd className={`text-xs ${d == null ? "text-mute" : d >= 0 ? "text-good" : "text-bad"}`}>{d != null && Number.isFinite(d) ? `${d >= 0 ? "▲" : "▼"} ${Math.abs(d * 100).toFixed(0)}%` : " "}</dd></div>
+                <div><dt className="text-[11px] text-mute">Per customer</dt><dd className={`font-semibold tabular-nums ${has && m && m.newCustomers && limit != null ? (m.ncpa > limit ? "text-bad" : "text-good") : "text-ink"}`}>{has && m && m.newCustomers ? fmtMoney(m.ncpa) : "—"}</dd><dd className="text-xs text-mute">{limit != null ? `limit ${fmtMoney(limit)}` : "no limit"}</dd></div>
+                <div><dt className="text-[11px] text-mute">After ads</dt><dd className={`font-semibold tabular-nums ${has && m && m.contributionMargin <= 0 ? "text-bad" : "text-ink"}`}>{has && m ? fmtPct(m.contributionMarginPct) : "—"}</dd><dd className="text-xs text-mute">{has && m ? fmtMoney(m.contributionMargin) : " "}</dd></div>
+              </dl>
+              <div className="flex items-center gap-2 mt-3">
+                <span className="flex items-center gap-1" role="img" aria-label={judged ? `${hits} of ${judged} checks hit` : "No checks could be judged"}>
+                  {r.kpis.map((k) => <span key={k.id} className={`h-2.5 w-2.5 rounded-full ${k.state === "hit" ? "bg-good" : k.state === "miss" ? "bg-bad" : "border border-line-strong"}`} />)}
+                </span>
+                <span className="text-xs text-mute">{judged ? `${hits} of ${judged} checks hit` : "Not judged"}</span>
+              </div>
+              {r.reasons.length > 0 && <p className="text-sm text-dim mt-2">{r.reasons.slice(0, 2).join(". ")}.</p>}
+            </Link>
+          );
+        })}
+      </section>
+
+      <section className="card hidden md:block" aria-label="Students table">
         <div className="overflow-x-auto">
           <table className="table">
             <thead>

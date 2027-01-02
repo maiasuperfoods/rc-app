@@ -32,7 +32,27 @@ export default async function InventoryPage() {
             <Stat label="SKUs to reorder" value={s.forecasts.filter((f) => f.reorderStatus === "soon" || f.reorderStatus === "overdue").length} tone={s.forecasts.some((f) => f.reorderStatus === "overdue") ? "bad" : "neutral"} />
           </div>
 
-          <Card title="Reorder plan" className="mb-5">
+          <section className="md:hidden space-y-3 mb-5" aria-label="Reorder plan">
+            {s.forecasts.map((f) => {
+              const tone = f.reorderStatus === "overdue" ? "bad" : f.reorderStatus === "soon" ? "warn" : f.reorderStatus === "ok" ? "good" : "mute";
+              return (
+                <div key={f.skuId} className={`card p-4 ${f.reorderStatus === "overdue" ? "border-bad/50" : ""}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0"><div className="text-ink font-medium">{f.variantTitle}</div><div className="text-xs text-mute">{f.skuCode}</div></div>
+                    <Pill tone={tone}>{f.reorderStatus === "overdue" ? "Order now" : f.reorderStatus === "soon" ? "Order soon" : f.reorderStatus === "ok" ? "Covered" : "No sales data"}</Pill>
+                  </div>
+                  <p className="text-sm text-dim mt-2">{fmtNum(f.onHand)} on hand · {f.dailyVelocity.toFixed(0)} a day · {f.daysOfCover != null ? `${f.daysOfCover} days of cover` : "cover unknown"}{f.inboundTotal ? ` · ${fmtNum(f.inboundTotal)} on the way` : ""}</p>
+                  <dl className="grid grid-cols-2 gap-3 mt-3">
+                    <div><dt className="text-[11px] text-mute">Runs out</dt><dd className={`font-semibold tabular-nums ${f.reorderStatus === "overdue" ? "text-bad" : "text-ink"}`}>{f.stockoutDate ?? "90+ days"}</dd></div>
+                    <div><dt className="text-[11px] text-mute">Order by</dt><dd className="font-semibold tabular-nums text-ink">{f.reorderByDate ?? "—"}</dd><dd className="text-xs text-mute">{f.leadTimeDays}-day lead time</dd></div>
+                  </dl>
+                  {f.suggestedPoQty > 0 && (f.reorderStatus === "overdue" || f.reorderStatus === "soon") && <div className="mt-3 rounded-lg bg-gold-dim px-3 py-2 text-sm text-ink">Plan an order of {fmtNum(f.suggestedPoQty)}{f.moq && f.suggestedPoQty === f.moq ? " (the minimum order)" : ""}</div>}
+                </div>
+              );
+            })}
+          </section>
+
+          <Card title="Reorder plan" className="mb-5 hidden md:block">
             <div className="overflow-x-auto">
               <table className="table">
                 <thead><tr><th>SKU</th><th className="num">On hand</th><th className="num">Inbound</th><th className="num">Units/day</th><th className="num">Days of cover</th><th>Stock-out</th><th>Reorder by</th><th className="num">Lead time</th><th className="num">Suggested PO</th><th>Status</th></tr></thead>

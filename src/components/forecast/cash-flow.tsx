@@ -27,8 +27,10 @@ export function CashFlowView({ res, inp }: { res: ForecastResult; inp: ForecastI
   const [flash, setFlash] = useState<number | null>(null);
   // On a phone the label column and the periods are narrower, so two or three periods fit.
   const [compact, setCompact] = useState(false);
-  const COL = compact ? 92 : 116; // width of one period column, px
-  const LABEL = compact ? 108 : 168; // width of the row-label column that stays put, px
+  // On a phone each period is a card you swipe between; on a wider screen it is a column in a table.
+  const CARD = 264; // width of one period card on a phone, px
+  const COL = compact ? CARD + 12 : 116; // distance from one period to the next, px
+  const LABEL = compact ? 0 : 168; // width of the row-label column that stays put, px
 
   const cols = useMemo<Col[]>(() => {
     if (unit === "weeks") {
@@ -49,7 +51,7 @@ export function CashFlowView({ res, inp }: { res: ForecastResult; inp: ForecastI
   const measure = useCallback(() => {
     const el = scroller.current;
     if (!el || !cols.length) return;
-    setCompact(el.clientWidth < 560);
+    setCompact(window.innerWidth < 640);
     const visible = Math.max(1, Math.floor((el.clientWidth - LABEL) / COL));
     // Scrolled fully right, the last period is the one in full view, so count back from it.
     const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
@@ -133,9 +135,43 @@ export function CashFlowView({ res, inp }: { res: ForecastResult; inp: ForecastI
         <button type="button" className="btn btn-ghost px-3" onClick={() => page(1)} disabled={range[1] >= cols.length - 1} aria-label={`Later ${unit}`}>→</button>
       </div>
 
-      <div className="card overflow-hidden">
+      {compact && (
         <div
           ref={scroller}
+          tabIndex={0}
+          role="region"
+          aria-label={`Cash flow by ${unit === "months" ? "month" : "week"}. Swipe sideways for more.`}
+          className="flex gap-3 overflow-x-auto overscroll-x-contain -mx-4 px-4 pb-1 focus-visible:outline-2 focus-visible:outline-gold"
+          style={{ scrollSnapType: "x mandatory", scrollPaddingLeft: 16 }}
+          onScroll={measure}
+          onKeyDown={onKey}
+        >
+          {cols.map((c, i) => (
+            <article key={c.key} data-col={i} className={`card shrink-0 p-4 transition-colors duration-500 ${flash === i ? "border-gold bg-gold-dim" : i === lowIdx ? "border-bad/50" : ""}`} style={{ width: CARD, scrollSnapAlign: "start" }}>
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-ink font-semibold">{c.label}</h3>
+                <span className={`text-xs ${i === lowIdx ? "text-bad" : "text-mute"}`}>{i === lowIdx ? "Lowest point" : c.sub}</span>
+              </div>
+              <div className="relative h-2 rounded-full bg-hover mt-3" aria-hidden>
+                <div className={`absolute inset-y-0 left-0 rounded-full ${c.cash < inp.cashBuffer ? "bg-bad" : "bg-gold"}`} style={{ width: `${Math.max(2, Math.min(100, (Math.max(0, c.cash) / top) * 100))}%` }} />
+                <div className="absolute -inset-y-1 border-l border-dashed border-ink/60" style={{ left: `${Math.min(100, (inp.cashBuffer / top) * 100)}%` }} />
+              </div>
+              <dl className="mt-3 divide-y divide-line">
+                {rows.map((r) => (
+                  <div key={r.label} className="flex items-baseline justify-between gap-3 py-2">
+                    <dt className={r.strong ? "text-ink font-medium" : "text-dim"}>{r.label}</dt>
+                    <dd className={`tabular-nums ${r.strong ? "font-semibold" : ""} ${r.tone ? r.tone(c) : "text-ink"}`}>{short(r.pick(c))}</dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <div className={`card overflow-hidden ${compact ? "hidden" : ""}`}>
+        <div
+          ref={compact ? undefined : scroller}
           tabIndex={0}
           role="region"
           aria-label={`Cash flow by ${unit === "months" ? "month" : "week"}. Use the left and right arrow keys to move.`}
@@ -199,7 +235,7 @@ export function CashFlowView({ res, inp }: { res: ForecastResult; inp: ForecastI
         <div className="card p-4"><div className="label">Cash at the end of the plan</div><div className="text-2xl font-bold mt-1 tabular-nums text-ink">{short(end)}</div><div className="text-xs text-mute mt-1">Started at {short(inp.cashOnHand)}</div></div>
         <div className="card p-4"><div className="label">Stock orders in the plan</div><div className="text-2xl font-bold mt-1 tabular-nums text-ink">{short(stockTotal)}</div><div className="text-xs text-mute mt-1">New orders plus committed supplier balances</div></div>
       </div>
-      <p className="text-xs text-mute">Drag or swipe the table sideways, use the arrows, or tab into it and use the arrow keys. Hover a figure for the exact amount. Money in is payouts received plus card cashback; everything else is fulfilment and running costs.</p>
+      <p className="text-xs text-mute">{compact ? "Swipe sideways for the next period, or use the arrows." : "Drag or swipe the table sideways, use the arrows, or tab into it and use the arrow keys. Hover a figure for the exact amount."} Money in is payouts received plus card cashback; everything else is fulfilment and running costs.</p>
     </div>
   );
 }

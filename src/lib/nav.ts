@@ -3,7 +3,8 @@
  * version: this only groups and renames them, so every existing link and bookmark still works.
  */
 export interface NavItem { href: string; label: string; external?: boolean; badge?: "referrals" }
-export interface NavSection { id: string; label: string; short?: string; href: string; items?: NavItem[]; exact?: boolean }
+/** `hub` is the section's landing page on a phone: the bottom tab opens it, and its pages link back to it. */
+export interface NavSection { id: string; label: string; short?: string; href: string; hub?: string; items?: NavItem[]; exact?: boolean }
 
 const COACH: NavSection = {
   id: "coach",
@@ -22,6 +23,7 @@ const LEARN: NavSection = {
   id: "learn",
   label: "Learn",
   href: "/knowledge-base",
+  hub: "/learn",
   items: [
     { href: "/knowledge-base", label: "Course" },
     { href: "/da-vinci", label: "Da Vinci" },
@@ -36,6 +38,7 @@ const BRAND: NavSection[] = [
     id: "numbers",
     label: "Numbers",
     href: "/wbr",
+    hub: "/numbers",
     items: [
       { href: "/wbr", label: "Weekly brief" },
       { href: "/unit-economics", label: "Profit per order" },
@@ -74,6 +77,7 @@ export function locate(sections: NavSection[], path: string): { section: NavSect
   let best: { section: NavSection; item: NavItem | null; len: number } | null = null;
   for (const section of sections) {
     const candidates: (NavItem | null)[] = section.items?.filter((i) => !i.external) ?? [null];
+    if (section.hub && under(path, section.hub) && (!best || section.hub.length > best.len)) best = { section, item: null, len: section.hub.length };
     for (const item of candidates) {
       const href = item?.href ?? section.href;
       if (!under(path, href)) continue;

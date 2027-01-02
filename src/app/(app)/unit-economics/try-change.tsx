@@ -39,6 +39,7 @@ export function TryChange({ offers, skus, costs, upsells, targetMargin, currency
     { label: "Refunds and buffer", amt: now.refundsAndChargebacks + now.buffer, cls: "bg-ink/15" },
     { label: "Left to pay for the customer and keep", amt: Math.max(0, now.contributionBeforeAds), cls: "bg-gold" },
   ];
+  const others = usable.filter((o) => o.id !== offer.id).map((o) => computeOfferEconomics(o, skus.find((x) => x.id === o.skuId)!, costs, upsells, targetMargin));
   const total = parts.reduce((a, p) => a + p.amt, 0) || 1;
   const slider = (label: string, value: number, min: number, max: number, step: number, show: string, on: (v: number) => void) => (
     <label className="block">
@@ -122,6 +123,21 @@ export function TryChange({ offers, skus, costs, upsells, targetMargin, currency
                 </li>
               ))}
             </ul>
+            {others.length > 0 && (
+              <div className="mt-4 pt-3 border-t border-line">
+                <div className="text-sm font-semibold text-ink mb-1.5">Your other offers</div>
+                <ul className="space-y-1">
+                  {others.map((o) => (
+                    <li key={o.offerId}>
+                      <button type="button" className="w-full flex items-center justify-between gap-3 text-sm text-left py-1" onClick={() => { setOfferId(o.offerId); setAdded(false); }}>
+                        <span className="text-dim">{o.offerName} at {money(o.price)}</span>
+                        <span className={`tabular-nums ${o.passesRule ? "text-good" : "text-bad"}`}>{o.passesRule ? "Passes" : "Fails"} at {(o.grossMarginPct * 100).toFixed(1)}%</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {now.upsellContribution > 0 && <p className="text-xs text-mute mt-2">Includes {money(now.upsellContribution, 2)} expected from post-purchase upsells.</p>}
           </div>
         </div>
