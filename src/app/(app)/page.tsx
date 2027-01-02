@@ -8,6 +8,8 @@ import { Card, Pill, fmtDate, fmtMoney, fmtPct, fmtX, timeAgo } from "@/componen
 import { pctChange } from "@/lib/calc/wbr";
 import { loadRoadmap } from "@/lib/roadmap-load";
 import { SETUP_LATER_COOKIE } from "@/app/onboarding/later";
+import { streaks } from "@/lib/calc/checks";
+import { Scorecard } from "@/components/scorecard";
 
 const PROVIDER = { shopify: "Shopify", meta: "Meta Ads", triple_whale: "Triple Whale", lifetimely: "Lifetimely", commslayer: "Commslayer", anthropic: "Claude" } as const;
 const STALE_HOURS = 36;
@@ -86,6 +88,8 @@ export default async function TodayPage() {
           </div>
         </section>
       )}
+
+      {hasData && <Scorecard streaks={streaks(s)} weekLabel={`week of ${new Date(`${s.week.start}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" })}`} />}
 
       <div className="grid lg:grid-cols-3 gap-4">
         <Card title="Your next roadmap step" className="lg:col-span-1">

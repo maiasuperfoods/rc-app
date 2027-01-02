@@ -6,13 +6,13 @@ import { roster } from "@/lib/pc/queries";
 import { num, type RosterRow } from "@/lib/pc/types";
 import { Pill, fmtMoney, fmtPct, timeAgo } from "@/components/ui";
 import { pctChange } from "@/lib/calc/wbr";
+import { weeklyChecks, type Check } from "@/lib/calc/checks";
 
 export const metadata = { title: "Student success · Renaissance Commerce" };
 
 const STAGE = { grind: "Grind", validation: "Validation", acceleration: "Acceleration", expansion: "Expansion" } as const;
 const STALE_HOURS = 36;
 type Health = "off" | "watch" | "on" | "none";
-type Kpi = { label: string; state: "hit" | "miss" | "na"; detail: string };
 
 interface Row {
   key: string;
@@ -23,42 +23,26 @@ interface Row {
   snap: TenantSnapshot | null;
   student: RosterRow | null;
   goal: number | null;
-  kpis: Kpi[];
+  kpis: Check[];
   health: Health;
   reasons: string[];
 }
 
-/** The four checks every brand is held to. "na" means there is not enough data to judge, which is not a miss. */
-function kpis(s: TenantSnapshot | null): Kpi[] {
-  const has = Boolean(s && s.daily.length > 0);
-  const m = s?.week.metrics;
-  const p = s?.week.previous;
-  const limit = s?.ue.blended?.allowableCac ?? null;
-  const offers = s?.ue.offers ?? [];
-  const rev = has && m && p && p.revenue > 0 ? pctChange(m.revenue, p.revenue) : null;
-  return [
-    { label: "Revenue up on last week", state: rev == null ? "na" : rev >= 0 ? "hit" : "miss", detail: rev == null ? "No two weeks to compare yet" : `${rev >= 0 ? "Up" : "Down"} ${Math.abs(rev * 100).toFixed(0)}%` },
-    { label: "Cost per new customer inside the limit", state: !has || !m || limit == null || !m.newCustomers ? "na" : m.ncpa <= limit ? "hit" : "miss", detail: !has || !m ? "No data" : limit == null ? "No limit set" : `${fmtMoney(m.ncpa)} against a limit of ${fmtMoney(limit)}` },
-    { label: "Money left after ads", state: !has || !m ? "na" : m.contributionMargin > 0 ? "hit" : "miss", detail: !has || !m ? "No data" : `${fmtMoney(m.contributionMargin)}, ${fmtPct(m.contributionMarginPct)} of revenue` },
-    { label: "Every offer passes the 85% rule", state: offers.length === 0 ? "na" : offers.every((o) => o.passesRule) ? "hit" : "miss", detail: offers.length === 0 ? "No offers entered" : `${offers.filter((o) => o.passesRule).length} of ${offers.length} offers pass` },
-  ];
-}
-
-function judge(s: TenantSnapshot | null, st: RosterRow | null, k: Kpi[]): { health: Health; reasons: string[] } {
+function judge(s: TenantSnapshot | null, st: RosterRow | null, k: Check[]): { health: Health; reasons: string[] } {
   const reasons: string[] = [];
   const misses = k.filter((x) => x.state === "miss");
   const judged = k.filter((x) => x.state !== "na").length;
   const broken = s?.integrations.filter((i) => i.connected && i.lastError).length ?? 0;
   const last = s?.integrations.filter((i) => i.connected).map((i) => i.lastSyncAt).filter(Boolean).sort().pop() ?? null;
   const stale = Boolean(last) && Date.now() - new Date(last!).getTime() > STALE_HOURS * 3600000;
-  for (const x of misses) reasons.push(x.label === "Revenue up on last week" ? `Revenue ${x.detail.toLowerCase()}` : x.label === "Cost per new customer inside the limit" ? `Cost per new customer over the limit: ${x.detail}` : x.label === "Money left after ads" ? "Losing money after ads" : `Only ${x.detail.replace(" pass", " pass the 85% rule")}`);
+  for (const x of misses) reasons.push(x.id === "revenue" ? `Revenue ${x.detail.toLowerCase()}` : x.id === "limit" ? `Cost per new customer over the limit: ${x.detail}` : x.id === "profit" ? "Losing money after ads" : `Only ${x.detail} the 85% rule`);
   if (st?.overdueActions) reasons.push(`${st.overdueActions} commitment${st.overdueActions === 1 ? "" : "s"} overdue`);
   if (broken) reasons.push(`${broken} connection${broken === 1 ? "" : "s"} broken`);
   else if (stale) reasons.push(`Data last updated ${timeAgo(last)}`);
   if (st && st.status === "active" && !st.nextCall) reasons.push("No next call booked");
   if (!s) return { health: "none", reasons: ["Not on the platform yet"] };
   if (judged === 0) return { health: "none", reasons: reasons.length ? reasons : ["No numbers yet: nothing connected or entered"] };
-  const health: Health = misses.length >= 2 || misses.some((x) => x.label !== "Revenue up on last week" && x.label !== "Every offer passes the 85% rule") ? "off" : reasons.length ? "watch" : "on";
+  const health: Health = misses.length >= 2 || misses.some((x) => x.id === "limit" || x.id === "profit") ? "off" : reasons.length ? "watch" : "on";
   return { health, reasons };
 }
 
@@ -108,7 +92,7 @@ export default async function StudentSuccessPage({ searchParams }: { searchParam
   ]);
   const byStudent = new Map(snaps.filter((s) => s.tenant.pcStudentId).map((s) => [s.tenant.pcStudentId!, s]));
   const make = (key: string, href: string, name: string, snap: TenantSnapshot | null, student: RosterRow | null): Row => {
-    const k = kpis(snap);
+    const k = weeklyChecks(snap);
     return { key, href, name, brand: snap && student ? snap.tenant.name : null, stage: snap ? STAGE[snap.tenant.stage] : null, snap, student, goal: student ? goalBy.get(student.id) ?? null : null, kpis: k, ...judge(snap, student, k) };
   };
   const all: Row[] = [

@@ -4,6 +4,9 @@ import { requireCoach } from "@/lib/data";
 import { pcConfigured } from "@/lib/pc/client";
 import { bundle } from "@/lib/pc/queries";
 import { Card, PageHeader, Pill } from "@/components/ui";
+import { buildSnapshot } from "@/lib/snapshot";
+import { buildCallPrep, type Commitment } from "@/lib/calc/checks";
+import { CallPrepCard } from "@/components/call-prep";
 import { DeskContent, DeskTabs, StudentHeading, type DeskTab } from "@/components/coaching/desk";
 import { CoachTools } from "./tools";
 import { PlatformPanel } from "./platform-panel";
@@ -21,6 +24,15 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const b = t.pcStudentId && pcConfigured() ? await bundle(t.pcStudentId) : null;
   const tab: DeskTab = b ? (TABS.includes(sp.tab as DeskTab) ? (sp.tab as DeskTab) : "overview") : "platform";
   const base = `/admin/${t.id}`;
+  const snap = await buildSnapshot(ctx.db, t).catch(() => null);
+  const today = new Date().toISOString().slice(0, 10);
+  const open = (owner: "student" | "founder"): Commitment[] =>
+    (b?.actions ?? []).filter((x) => x.owner === owner && x.status === "open").map((x) => ({ text: x.text, dueOn: x.due_on, overdue: Boolean(x.due_on && x.due_on.slice(0, 10) < today) })).sort((x, y) => (x.dueOn ?? "9999").localeCompare(y.dueOn ?? "9999"));
+  const mine = open("student");
+  const theirs = open("founder");
+  const lastCall = (b?.calls ?? []).filter((c) => c.status === "completed").map((c) => c.ended_at || c.scheduled_at).filter(Boolean).sort().pop() ?? null;
+  const nextCall = (b?.calls ?? []).filter((c) => c.status === "scheduled" && c.scheduled_at && c.scheduled_at > new Date().toISOString()).map((c) => c.scheduled_at!).sort()[0] ?? null;
+  const prep = snap ? buildCallPrep({ s: snap, lastCallAt: lastCall, mine, theirs }) : null;
 
   return (
     <>
@@ -34,6 +46,8 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         }
         actions={<CoachTools tenantId={t.id} reportId={reports[0] ? reports[0].id : null} existingAnnotation={reports[0]?.coachAnnotation ?? null} />}
       />
+
+      {prep && (tab === "overview" || tab === "platform") && <CallPrepCard prep={prep} mine={mine} theirs={theirs} audience="coach" nextCall={nextCall} lastCall={lastCall} studentName={b?.student.first_name} />}
 
       {b ? (
         <>

@@ -5,11 +5,21 @@ import { metricMeta } from "@/lib/pc/ai";
 import { num } from "@/lib/pc/types";
 import { Card, Empty, PageHeader, Pill } from "@/components/ui";
 import { SetupState } from "@/components/setup-state";
+import { buildSnapshot } from "@/lib/snapshot";
+import { buildCallPrep, type Commitment } from "@/lib/calc/checks";
+import { CallPrepCard } from "@/components/call-prep";
 import { fmtD, fmtDT, fmtFor, money } from "@/components/coaching/format";
 import { MyItemToggle } from "./items";
 
 export const dynamic = "force-dynamic";
 const nowMs = () => Date.now();
+
+/** Demo brands have no coaching record, so their prep is built from the invented store numbers alone. */
+async function DemoPrep() {
+  const ctx = await getContext({ requireTenant: true });
+  const snap = await buildSnapshot(ctx.db, ctx.tenant!);
+  return <CallPrepCard prep={buildCallPrep({ s: snap, lastCallAt: null, mine: [], theirs: [] })} mine={[]} theirs={[]} audience="student" nextCall={null} lastCall={null} />;
+}
 
 /** The student's view of their coaching program: goal, numbers, initiatives, commitments, call notes. */
 export default async function CoachingPage() {
@@ -25,10 +35,11 @@ export default async function CoachingPage() {
           options={[]}
           preview={["Your 90-day goal and how far along you are", "Your next call, with the agenda", "What you committed to, and what your coach owes you", "Notes and decisions from each past call"]}
         />
+        {ctx.demo && <div className="mt-5"><DemoPrep /></div>}
       </>
     );
   }
-  const b = await bundle(t.pcStudentId);
+  const [b, snap] = await Promise.all([bundle(t.pcStudentId), buildSnapshot(ctx.db, t).catch(() => null)]);
   if (!b) return <><PageHeader title="Coaching" /><Empty title="No coaching record found" body="Ask your coach to check the link between your brand and your Private Circle profile." /></>;
   const { student: s, calls, actions, metrics, initiatives } = b;
   const a = b.intake?.answers ?? {};
@@ -54,10 +65,18 @@ export default async function CoachingPage() {
     return <div key={k} className="card p-4"><div className="text-2xl font-medium text-gold-soft tabular-nums">{f(last?.value ?? null)}</div><div className="label mt-1">{label}{last ? ` · ${fmtD(last.as_of)}` : ""}</div>{prev && last && <div className={`text-xs mt-1 ${up ? "text-good" : "text-bad"}`}>{up ? "▲" : "▼"} {f(Math.abs(last.value - prev.value))} vs {fmtD(prev.as_of)}</div>}</div>; };
   const cols: [string, string][] = [["planned", "Planned"], ["in_progress", "In progress"], ["done", "Done"], ["parked", "Parked"]];
   const canEdit = ctx.canEdit && !ctx.isCoach;
+  const today = nowDate.toISOString().slice(0, 10);
+  const asCommitment = (x: { text: string; due_on: string | null }): Commitment => ({ text: x.text, dueOn: x.due_on, overdue: Boolean(x.due_on && x.due_on.slice(0, 10) < today) });
+  const byDue = (x: Commitment, y: Commitment) => (x.dueOn ?? "9999").localeCompare(y.dueOn ?? "9999");
+  const prepMine = openMine.map(asCommitment).sort(byDue);
+  const prepTheirs = theirs.map(asCommitment).sort(byDue);
+  const lastDone = completed.map((x) => x.ended_at || x.scheduled_at).filter(Boolean).sort().pop() ?? null;
+  const prep = snap ? buildCallPrep({ s: snap, lastCallAt: lastDone, mine: prepMine, theirs: prepTheirs }) : null;
 
   return (
     <>
       <PageHeader title="Coaching" subtitle={<span className="flex items-center gap-2 flex-wrap"><span>Private Circle · {s.lead_founder ? `lead coach ${s.lead_founder}` : "your coaches"}</span>{s.booking_url && <a className="text-gold-soft" href={s.booking_url} target="_blank" rel="noreferrer">Book a call →</a>}</span>} />
+      {prep && <CallPrepCard prep={prep} mine={prepMine} theirs={prepTheirs} audience="student" nextCall={nextCall?.scheduled_at ?? null} lastCall={lastDone} />}
       <div className="grid lg:grid-cols-3 gap-3 mb-4">
         <Card title="90-day goal">{goal ? <><div className="text-2xl font-medium text-gold-soft tabular-nums">{cur ? money(cur.value) : "—"} <span className="text-sm text-mute font-normal">of {money(goal)}/mo</span></div><div className="h-1.5 bg-line rounded-full my-2.5"><div className="h-1.5 bg-gold rounded-full" style={{ width: `${progress ?? 0}%` }} /></div><div className="text-xs text-mute">{progress ?? 0}%{sinceStart !== null && ` · ${sinceStart >= 0 ? "+" : "−"}${money(Math.abs(sinceStart))} since joining`}{weeks !== null && ` · week ${weeks + 1}`}</div></> : <p className="text-sm text-mute">Your 90-day target comes from the intake.</p>}</Card>
         <Card title="Calls"><div className="text-2xl font-medium text-gold-soft tabular-nums">{completed.length} <span className="text-sm text-mute font-normal">completed{weeks ? ` in ${weeks} wk` : ""}</span></div><div className="text-xs text-mute mt-1">{nextCall ? <>next {fmtDT(nextCall.scheduled_at)}{nextCall.meeting_url && <> · <a className="text-gold-soft" href={nextCall.meeting_url} target="_blank" rel="noreferrer">join</a></>}</> : "none booked"}</div></Card>
