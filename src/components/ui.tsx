@@ -32,8 +32,8 @@ export function Card({ title, children, className = "", actions, hint }: { title
   return (
     <section className={`card p-5 ${className}`}>
       {(title || actions) && (
-        <div className="flex items-start justify-between gap-3 mb-4">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-4">
+          <div className="min-w-0">
             {title && <h2 className="text-sm font-semibold text-ink">{title}</h2>}
             {hint && <p className="text-xs text-mute mt-0.5">{hint}</p>}
           </div>

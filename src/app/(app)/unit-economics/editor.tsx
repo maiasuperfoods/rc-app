@@ -111,7 +111,7 @@ export function UnitEconomicsEditor(p: Props) {
 
           <div className="grid xl:grid-cols-2 gap-4">
             <Card title="SKUs and landed cost" hint="Landed = product + inbound shipping + duties + inspection, per unit." actions={<button className="btn btn-ghost" onClick={() => setSkus([...skus, { id: uid(), tenantId: "", productId: p.products[0]?.id ?? "", sku: "", variantTitle: "", shopifyVariantId: null, landedCost: 0, unitsPerPack: 1 }])}><Plus size={14} /> SKU</button>}>
-              <table className="table">
+              <div className="overflow-x-auto"><table className="table">
                 <thead><tr><th>SKU</th><th>Variant</th><th className="num">Landed cost</th><th /></tr></thead>
                 <tbody>
                   {skus.map((s, i) => (
@@ -123,11 +123,11 @@ export function UnitEconomicsEditor(p: Props) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </Card>
 
             <Card title="Offers" hint="Price and how many units ship. The default offer drives the cash-flow view.">
-              <table className="table">
+              <div className="overflow-x-auto"><table className="table">
                 <thead><tr><th>Name</th><th className="num">Price</th><th>SKU</th><th className="num">Units</th><th>Default</th><th /></tr></thead>
                 <tbody>
                   {offers.map((o, i) => (
@@ -141,7 +141,7 @@ export function UnitEconomicsEditor(p: Props) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
               <button className="btn btn-ghost mt-3" onClick={() => setOffers([...offers, { id: uid(), tenantId: "", name: "", price: 0, skuId: skus[0]?.id ?? "", unitsShipped: 1, isDefault: offers.length === 0 }])}><Plus size={14} /> Offer</button>
             </Card>
 
@@ -161,7 +161,7 @@ export function UnitEconomicsEditor(p: Props) {
 
             <div className="space-y-4">
               <Card title="Post-purchase upsells" hint="Expected contribution per order = take rate × (price − COGS)." actions={<button className="btn btn-ghost" onClick={() => setUpsells([...upsells, { id: uid(), tenantId: "", name: "", price: 0, cogs: 0, takeRate: 0.2 }])}><Plus size={14} /> Upsell</button>}>
-                <table className="table">
+                <div className="overflow-x-auto"><table className="table">
                   <thead><tr><th>Name</th><th className="num">Price</th><th className="num">COGS</th><th className="num">Take %</th><th /></tr></thead>
                   <tbody>
                     {upsells.map((u, i) => (
@@ -175,10 +175,10 @@ export function UnitEconomicsEditor(p: Props) {
                     ))}
                     {upsells.length === 0 && <tr><td colSpan={5} className="text-mute text-center py-4">No upsells yet. A post-purchase upsell is the cheapest AOV you will ever buy.</td></tr>}
                   </tbody>
-                </table>
+                </table></div>
               </Card>
               <Card title="Monthly opex" hint={`Total ${fmtMoney(ue.opexMonthly)} / month. Course target: at or under 7% of revenue.`} actions={<button className="btn btn-ghost" onClick={() => setOpex([...opex, { id: uid(), tenantId: "", name: "", monthly: 0 }])}><Plus size={14} /> Line</button>}>
-                <table className="table">
+                <div className="overflow-x-auto"><table className="table">
                   <tbody>
                     {opex.map((l, i) => (
                       <tr key={l.id}>
@@ -188,7 +188,7 @@ export function UnitEconomicsEditor(p: Props) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               </Card>
             </div>
           </div>

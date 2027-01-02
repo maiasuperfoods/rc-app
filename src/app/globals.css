@@ -349,8 +349,13 @@ select.input {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 3.25rem;
-  font-size: 0.8125rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-height: 3.5rem;
+  padding: 0.375rem 0.125rem;
+  font-size: 0.6875rem;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
   color: var(--text-dim);
   border-top: 2px solid transparent;
   margin-top: -1px;
@@ -463,3 +468,21 @@ select.input {
 .kb-table th, .kb-table td { border: 0; border-bottom: 1px solid var(--line); min-width: 9rem; overflow-wrap: normal; word-break: normal; }
 .kb-table tr:last-child td { border-bottom: 0; }
 .kb-table th { position: sticky; top: 0; }
+
+/* Installed on a phone the page reaches under the notch and the home bar, so the shell pads for both
+   and the page itself does not bounce sideways or select text on a long press of a control. */
+@media (display-mode: standalone) {
+  html { overscroll-behavior-y: none; }
+  button, a, summary, .btn { -webkit-touch-callout: none; }
+}
+
+/* Phones and other touch screens. iOS zooms the whole page when a focused field's text is under
+   16px, so fields get 16px there; controls get a height a thumb can hit. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; min-height: 2.5rem; }
+  .btn { min-height: 2.75rem; }
+  .subnav-pill { min-height: 2.5rem; display: inline-flex; align-items: center; }
+  input[type="range"] { min-height: 2rem; }
+  /* Icon-only buttons, such as the bin on a table row. */
+  main button:has(> svg:only-child) { min-width: 2.25rem; min-height: 2.25rem; display: inline-grid; place-items: center; }
+}

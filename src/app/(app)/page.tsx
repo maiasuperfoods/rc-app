@@ -10,6 +10,7 @@ import { loadRoadmap } from "@/lib/roadmap-load";
 import { SETUP_LATER_COOKIE } from "@/app/onboarding/later";
 import { streaks } from "@/lib/calc/checks";
 import { Scorecard } from "@/components/scorecard";
+import { InstallHint } from "@/components/install-app";
 
 const PROVIDER = { shopify: "Shopify", meta: "Meta Ads", triple_whale: "Triple Whale", lifetimely: "Lifetimely", commslayer: "Commslayer", anthropic: "Claude" } as const;
 const STALE_HOURS = 36;
@@ -88,6 +89,8 @@ export default async function TodayPage() {
           </div>
         </section>
       )}
+
+      <InstallHint />
 
       {hasData && <Scorecard streaks={streaks(s)} weekLabel={`week of ${new Date(`${s.week.start}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" })}`} />}
 

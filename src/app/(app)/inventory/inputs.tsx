@@ -14,6 +14,7 @@ export function InventoryInputs({ suppliers: s0, spendPlan: p0, skus, currentMon
   return (
     <div className="grid lg:grid-cols-3 gap-4">
       <Card title="Suppliers" hint="Lead time and MOQ per SKU drive the reorder date and PO size." className="lg:col-span-2" actions={<button className="btn btn-ghost" onClick={() => setSuppliers([...suppliers, { id: `tmp-${Date.now()}`, tenantId: "", skuId: skus[0]?.id ?? "", name: "", leadTimeDays: 30, moq: 1000, paymentTerms: "Net 30" }])}><Plus size={14} /> Supplier</button>}>
+        <div className="overflow-x-auto">
         <table className="table">
           <thead><tr><th>SKU</th><th>Supplier</th><th className="num">Lead time (days)</th><th className="num">MOQ</th><th>Terms</th><th /></tr></thead>
           <tbody>
@@ -29,6 +30,7 @@ export function InventoryInputs({ suppliers: s0, spendPlan: p0, skus, currentMon
             ))}
           </tbody>
         </table>
+        </div>
       </Card>
       <Card title="Planned ad spend, next 90 days" hint={`Current run-rate ${fmtMoney(currentMonthlySpend)} / month. More spend → more demand.`} actions={<button className="btn btn-primary" onClick={save} disabled={pending}>{pending ? "Saving…" : "Save"}</button>}>
         <div className="space-y-2">

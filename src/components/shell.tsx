@@ -62,7 +62,7 @@ export function Shell({ ctx, theme = "light", kb, kbDone = [], standalone = fals
   return (
     <KbProgressProvider initial={kbDone} demo={ctx.demo}>
       <div className="min-h-screen flex flex-col">
-        <header className="border-b border-line bg-elev">
+        <header className="border-b border-line bg-elev pt-[env(safe-area-inset-top)] sticky top-0 z-30 md:static">
           <div className="mx-auto max-w-[1400px] px-4 md:px-10 flex items-center gap-3 md:gap-5">
             <Wordmark standalone={standalone} />
             {!standalone && (
@@ -78,7 +78,7 @@ export function Shell({ ctx, theme = "light", kb, kbDone = [], standalone = fals
         <div className="flex flex-1 min-w-0">
           <CourseRail kb={kb} always={standalone} />
           <main className="flex-1 min-w-0">
-            <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-10 md:py-8 pb-24 md:pb-10">
+            <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-10 md:py-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">
               {!ctx.demo && ctx.isCoach && ctx.tenant && !ctx.canEdit && !standalone && (
                 <div className="mb-5 rounded-md border border-gold/30 bg-gold-dim px-4 py-2.5 text-sm text-gold-soft">
                   Viewing <span className="font-medium">{ctx.tenant.name}</span> as a coach: read-only. Numbers come from the student&apos;s own data and connections.

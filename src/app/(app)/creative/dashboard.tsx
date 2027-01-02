@@ -146,7 +146,7 @@ export function CreativeDashboard(p: Props) {
       {/* ---- top bar ---- */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="display text-4xl leading-10 md:text-[2.75rem] md:leading-[3rem]">Creative Strategy</h1>
+          <h1 className="display text-4xl leading-10 md:text-[2.75rem] md:leading-[3rem]">Creative board</h1>
           <p className="text-dim text-xs mt-1">{p.brandName} · data through {fmtD(dataEnd)} · showing <b className="text-ink">{fmtD(d1)} → {fmtD(d2)}</b>{compare ? <> · compared with {fmtD(prevRange[0])} → {fmtD(prevRange[1])}</> : null} · {p.timezone}</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -498,7 +498,7 @@ function AdTable({ items, bench, rules, nameOf, maxSpend }: { items: Item[]; ben
     <Card
       title="All ads"
       hint={`${list.length} of ${items.length} ads${minSp ? ` · spend ≥ ${fmtMoney(minSp)}` : ""} · NC TW colour: ≥${rules.winRoas.toFixed(2)} green · ${rules.potRoas.toFixed(2)}–${(rules.winRoas - 0.01).toFixed(2)} amber · below red`}
-      actions={<div className="flex gap-2 items-center"><label className="text-xs text-dim">Min spend $<input className="input w-20 py-1 text-xs" type="number" step="100" value={minSp || ""} onChange={(e) => setMinSp(Number(e.target.value) || 0)} /></label><input className="input w-48 py-1 text-xs" type="search" placeholder="Search ad name…" value={q} onChange={(e) => setQ(e.target.value)} /><div className="inline-flex rounded-md border border-line-strong overflow-hidden text-xs"><button className={`px-2 py-1 ${cols === "key" ? "bg-hover text-ink" : "text-dim"}`} onClick={() => setCols("key")}>Key columns</button><button className={`px-2 py-1 ${cols === "all" ? "bg-hover text-ink" : "text-dim"}`} onClick={() => setCols("all")}>All</button></div></div>}
+      actions={<div className="flex flex-wrap gap-2 items-center"><label className="text-xs text-dim">Min spend $<input className="input w-20 py-1 text-xs" type="number" step="100" value={minSp || ""} onChange={(e) => setMinSp(Number(e.target.value) || 0)} /></label><input className="input w-48 py-1 text-xs" type="search" placeholder="Search ad name…" value={q} onChange={(e) => setQ(e.target.value)} /><div className="inline-flex rounded-md border border-line-strong overflow-hidden text-xs"><button className={`px-2 py-1 ${cols === "key" ? "bg-hover text-ink" : "text-dim"}`} onClick={() => setCols("key")}>Key columns</button><button className={`px-2 py-1 ${cols === "all" ? "bg-hover text-ink" : "text-dim"}`} onClick={() => setCols("all")}>All</button></div></div>}
     >
       <div className="overflow-auto max-h-[78vh]">
         <table className="table">

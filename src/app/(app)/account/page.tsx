@@ -4,6 +4,7 @@ import { getTheme } from "@/lib/theme";
 import { Pill } from "@/components/ui";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NameForm, OpenBrand, SignOutElsewhere } from "./forms";
+import { InstallAppRow } from "@/components/install-app";
 
 export const metadata = { title: "My account · Renaissance Commerce" };
 
@@ -72,6 +73,10 @@ export default async function AccountPage() {
           </Row>
         ))}
         {!ctx.isCoach && <div className="px-5 py-3 text-xs text-mute">Brands are added by your coach. Each brand keeps its own connections, numbers and Brand Book.</div>}
+      </section>
+
+      <section className="card" aria-label="Phone app">
+        <InstallAppRow />
       </section>
 
       <section className="card" aria-label="Appearance">

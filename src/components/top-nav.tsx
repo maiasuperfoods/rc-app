@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, BarChart3, BookOpen, Home, Map, MessagesSquare, Palette, Users, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { locate, type NavSection } from "@/lib/nav";
 import type { KbNavTree as KbNavTreeData } from "@/lib/kb";
@@ -48,6 +48,12 @@ export function SectionPages({ sections, pendingReferrals = 0 }: { sections: Nav
   );
 }
 
+const TAB_ICON: Record<string, LucideIcon> = { coach: Users, today: Home, roadmap: Map, numbers: BarChart3, brand: Palette, creative: Palette, coaching: MessagesSquare, learn: BookOpen };
+function Icon({ id }: { id: string }) {
+  const I = TAB_ICON[id];
+  return I ? <I size={20} strokeWidth={1.75} aria-hidden /> : null;
+}
+
 /** Phone only: five thumb-reach tabs fixed to the bottom of the screen. */
 export function BottomTabs({ sections }: { sections: NavSection[] }) {
   const path = usePathname();
@@ -58,7 +64,8 @@ export function BottomTabs({ sections }: { sections: NavSection[] }) {
     <nav aria-label="Main" className="md:hidden fixed bottom-0 inset-x-0 z-30 flex border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
       {tabs.map((s) => (
         <Link key={s.id} href={s.href} aria-current={section?.id === s.id ? "page" : undefined} className={`bottom-tab ${section?.id === s.id ? "active" : ""}`}>
-          {s.short ?? s.label}
+          <Icon id={s.id} />
+          <span>{s.short ?? s.label}</span>
         </Link>
       ))}
     </nav>

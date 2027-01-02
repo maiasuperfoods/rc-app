@@ -14,7 +14,7 @@ export default async function InventoryPage() {
 
   return (
     <>
-      <PageHeader title="Inventory Planning & Forecast" subtitle="Demand is last-30-day sales from Shopify, scaled by your ad-spend plan. Reorder date = stock-out date − supplier lead time − 14 days of safety. The suggested PO covers lead time plus 90 days." />
+      <PageHeader title="Stock" subtitle="Demand is last-30-day sales from Shopify, scaled by your ad-spend plan. Reorder date = stock-out date − supplier lead time − 14 days of safety. The suggested PO covers lead time plus 90 days." />
 
       {s.forecasts.length === 0 ? (
         <div className="card-elev p-6 mb-5">
