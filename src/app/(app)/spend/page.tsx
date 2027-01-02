@@ -1,5 +1,6 @@
 import { getContext } from "@/lib/data";
-import { Empty, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
+import { SetupState } from "@/components/setup-state";
 import { runForecast } from "@/lib/calc/forecast";
 import { buildTracker } from "@/lib/calc/spend-tracker";
 import { resolveAnthropicKey } from "@/lib/integrations/anthropic";
@@ -30,11 +31,12 @@ export default async function SpendPage() {
   if (!saved) {
     return (
       <>
-        <PageHeader title="Spending Tracker" subtitle="Yesterday's spend and NC-ROAS against what the plan called for." />
-        <Empty
-          title="Set up your forecast first"
-          body="This tracker doesn't hold a second plan. Every target it shows — how much to spend each day, and the NC-ROAS that spend has to return — is read straight from your forecast, so the two can never drift apart. Build the forecast once and this fills itself in."
-          action={{ href: "/forecast", label: "Open Forecast" }}
+        <SetupState
+          eyebrow="Daily spend · needs your forecast"
+          title="Build your forecast once and this page fills itself in"
+          body="This page holds no plan of its own. How much to spend each day, and what that spend has to return, is read straight from your forecast, so the two can never drift apart."
+          options={[{ title: "Build your forecast", body: "Your store fills in how the business runs today. You add the cash you have and where you want ad spend to go.", href: "/forecast", label: "Open Forecast" }]}
+          preview={["Today's spend target, and why it is that number", "Yesterday's spend against the plan", "A verdict for each day: scale, hold or cut back", "How the month is tracking against the forecast"]}
         />
       </>
     );

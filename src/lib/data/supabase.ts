@@ -105,7 +105,7 @@ export class SupabaseSource implements DataSource {
     return rows.map((r) => ({ id: r.id, tenantId: r.tenant_id, productId: r.product_id, sku: r.sku, variantTitle: r.variant_title, shopifyVariantId: r.shopify_variant_id, landedCost: num(r.landed_cost), unitsPerPack: num(r.units_per_pack) || 1 }));
   }
   async upsertSkus(tenantId: string, skus: Sku[]) {
-    await this.q(this.db.from("skus").upsert(skus.map((s) => ({ id: s.id, tenant_id: tenantId, product_id: s.productId, sku: s.sku, variant_title: s.variantTitle, shopify_variant_id: s.shopifyVariantId, landed_cost: s.landedCost, units_per_pack: s.unitsPerPack }))));
+    await this.q(this.db.from("skus").upsert(skus.map((s) => ({ id: s.id, tenant_id: tenantId, product_id: s.productId || null, sku: s.sku, variant_title: s.variantTitle, shopify_variant_id: s.shopifyVariantId, landed_cost: s.landedCost, units_per_pack: s.unitsPerPack }))));
   }
   async costInputs(tenantId: string): Promise<CostInputs> {
     const rows = await this.q<Row[]>(this.db.from("cost_inputs").select("*").eq("tenant_id", tenantId).limit(1));

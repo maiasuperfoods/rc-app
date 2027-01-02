@@ -1,6 +1,7 @@
 import { getContext } from "@/lib/data";
 import { buildSnapshot } from "@/lib/snapshot";
-import { Card, Empty, PageHeader, Pill, fmtMoney, fmtPct } from "@/components/ui";
+import { Card, PageHeader, Pill, fmtMoney, fmtPct } from "@/components/ui";
+import { SetupState } from "@/components/setup-state";
 import { SimpleLine } from "@/components/charts";
 import { generateCommentary } from "@/lib/llm";
 import Link from "next/link";
@@ -210,9 +211,18 @@ export default async function WbrPage({ searchParams }: { searchParams: Promise<
   if (s.daily.length === 0) {
     return (
       <>
-        <PageHeader title="Weekly Business Review" />
         <WbrTabs tab="week" openItems={openItems} />
-        <Empty title="No weeks to review yet" body="Once Shopify and Triple Whale are connected, every Monday you get one page: the numbers, the deltas, and what to do about them." action={{ href: "/integrations", label: "Connect data" }} />
+        <SetupState
+          eyebrow="Weekly brief · not started"
+          title="Your first brief arrives the Monday after your store is connected"
+          body="The brief reads your orders and ad spend. Until one source is connected there is nothing to read."
+          options={[
+            { title: "Connect Shopify", body: "About 2 minutes, read-only. Brings in revenue, orders and refunds.", href: "/integrations#shopify", label: "Connect" },
+            { title: "Connect Triple Whale", body: "Adds ad spend and cost per new customer.", href: "/integrations#triple_whale", label: "Add key" },
+            { title: "Set your limit first", body: "Profit per order needs no connection, and the brief judges every week against it.", href: "/unit-economics", label: "Profit per order" },
+          ]}
+          preview={["Revenue against the week before", "What is left after ads", "Cost per new customer against your limit", "The issues to bring to your call, and your tasks"]}
+        />
       </>
     );
   }

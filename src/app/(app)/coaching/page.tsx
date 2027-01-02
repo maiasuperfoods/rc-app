@@ -4,6 +4,7 @@ import { bundle } from "@/lib/pc/queries";
 import { metricMeta } from "@/lib/pc/ai";
 import { num } from "@/lib/pc/types";
 import { Card, Empty, PageHeader, Pill } from "@/components/ui";
+import { SetupState } from "@/components/setup-state";
 import { fmtD, fmtDT, fmtFor, money } from "@/components/coaching/format";
 import { MyItemToggle } from "./items";
 
@@ -17,8 +18,13 @@ export default async function CoachingPage() {
   if (ctx.demo || !pcConfigured() || !t.pcStudentId) {
     return (
       <>
-        <PageHeader title="Coaching" subtitle="Your Private Circle progress: 90-day goal, weekly calls, commitments and initiatives." />
-        <Empty title={ctx.demo ? "Coaching is not part of the demo brand" : "Not connected to the Private Circle yet"} body={ctx.demo ? "Real brands created from the Private Circle show their goal, call notes, commitments and initiatives here." : "Once your brand is linked to your Private Circle record, your goal, call notes and commitments appear here. Ask your coach if you expected to see them."} />
+        <SetupState
+          eyebrow={ctx.demo ? "Coaching · not part of the demo" : "Coaching · not linked yet"}
+          title={ctx.demo ? "Coaching is not part of the demo brand" : "Your brand is not linked to your coaching record yet"}
+          body={ctx.demo ? "Brands created from the Private Circle show their goal, calls and commitments here." : "Your coach links the two. Once that is done your goal, calls and commitments appear here. If you expected to see them already, tell your coach."}
+          options={[]}
+          preview={["Your 90-day goal and how far along you are", "Your next call, with the agenda", "What you committed to, and what your coach owes you", "Notes and decisions from each past call"]}
+        />
       </>
     );
   }

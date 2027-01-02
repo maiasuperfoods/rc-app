@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { getContext } from "@/lib/data";
 import { buildSnapshot } from "@/lib/snapshot";
-import { Card, Empty, PageHeader, Pill, Stat, fmtMoney, fmtNum } from "@/components/ui";
+import { Card, PageHeader, Pill, Stat, fmtMoney, fmtNum } from "@/components/ui";
 import { SimpleBars } from "@/components/charts";
 import { InventoryInputs } from "./inputs";
 
@@ -16,7 +17,12 @@ export default async function InventoryPage() {
       <PageHeader title="Inventory Planning & Forecast" subtitle="Demand is last-30-day sales from Shopify, scaled by your ad-spend plan. Reorder date = stock-out date − supplier lead time − 14 days of safety. The suggested PO covers lead time plus 90 days." />
 
       {s.forecasts.length === 0 ? (
-        <Empty title="No stock levels yet" body="Inventory levels come from Shopify after the first sync. Add supplier lead times and your spend plan below so the forecast is ready the moment stock arrives." />
+        <div className="card-elev p-6 mb-5">
+          <div className="label text-gold-soft">Stock · no levels yet</div>
+          <div className="title text-xl mt-1.5">Stock levels arrive from Shopify after the first sync</div>
+          <p className="text-dim text-sm mt-2 max-w-2xl">Add supplier lead times and your spend plan below now, so reorder dates are ready the moment stock arrives.</p>
+          <Link href="/integrations#shopify" className="btn btn-primary mt-4">Connect Shopify</Link>
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">

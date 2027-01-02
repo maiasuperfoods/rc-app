@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { getContext } from "@/lib/data";
@@ -6,6 +7,7 @@ import { buildSnapshot, type TenantSnapshot } from "@/lib/snapshot";
 import { Card, Pill, fmtDate, fmtMoney, fmtPct, fmtX, timeAgo } from "@/components/ui";
 import { pctChange } from "@/lib/calc/wbr";
 import { loadRoadmap } from "@/lib/roadmap-load";
+import { SETUP_LATER_COOKIE } from "@/app/onboarding/later";
 
 const PROVIDER = { shopify: "Shopify", meta: "Meta Ads", triple_whale: "Triple Whale", lifetimely: "Lifetimely", commslayer: "Commslayer", anthropic: "Claude" } as const;
 const STALE_HOURS = 36;
@@ -16,13 +18,17 @@ export default async function TodayPage() {
   const ctx = await getContext();
   if (!ctx.tenant) redirect(ctx.isCoach ? "/admin" : ctx.isVa ? "/admin/referrals" : "/onboarding");
   const t = ctx.tenant;
-  if (!t.onboardingComplete && !ctx.isCoach) redirect("/onboarding");
+  // Setup comes first, unless the student chose "finish later": then Today opens for a day with
+  // setup as the first thing on the list.
+  const setupPending = !t.onboardingComplete && !ctx.isCoach;
+  if (setupPending && !(await cookies()).has(SETUP_LATER_COOKIE)) redirect("/onboarding");
   const [s, roadmap] = await Promise.all([buildSnapshot(ctx.db, t), loadRoadmap(ctx.db, t).catch(() => null)]);
   const m = s.week.metrics;
   const p = s.week.previous;
   const limit = s.ue.blended?.allowableCac ?? null;
   const hasData = s.daily.length > 0;
   const actions = needsYou(s, limit);
+  if (setupPending) actions.unshift({ title: "Finish setting up", why: "A few minutes are left. What you already entered is saved.", href: "/onboarding?step=1", cta: "Continue setup", tone: "gold" });
   const rmNext = roadmap?.view.next ?? null;
   const firstName = ctx.user.name?.trim().split(/\s+/)[0];
   const today = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });

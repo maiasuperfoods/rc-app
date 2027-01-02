@@ -1,5 +1,5 @@
 import { getContext } from "@/lib/data";
-import { Empty, PageHeader } from "@/components/ui";
+import { SetupState } from "@/components/setup-state";
 import { DEFAULT_CREATIVE_RULES } from "@/lib/types";
 import { isoDate } from "@/lib/calc/wbr";
 import { CreativeDashboard } from "./dashboard";
@@ -14,8 +14,17 @@ export default async function CreativePage() {
   if (rows.length === 0) {
     return (
       <>
-        <PageHeader title="Creative" />
-        <Empty title="No ads synced yet" body="Connect your Meta ad account and Triple Whale, and name your ads with the convention in the Brand Book. Every ad then lands here with new-customer ROAS, its strategist, angle, awareness level and ad type." action={{ href: "/integrations", label: "Connect Meta" }} />
+        <SetupState
+          eyebrow="Creative board · no ads yet"
+          title={integrations.some((i) => i.provider === "meta" && i.connected) ? "Meta is connected. Your ads appear here after the next sync" : "Connect Meta and your ads sort themselves into winners and losers"}
+          body="The board reads each ad name to work out the angle, the avatar and the strategist, then judges every ad against your limit per new customer."
+          options={[
+            ...(integrations.some((i) => i.provider === "meta" && i.connected) ? [] : [{ title: "Connect Meta Ads", body: "About a minute. Read-only: we never change or pause an ad.", href: "/integrations#meta", label: "Connect Meta" }]),
+            { title: "Name your ads so they can be read", body: "The naming convention lives in your Brand Book. Ads named that way sort themselves.", href: "/brand-book", label: "Open Brand Book" },
+            { title: "Set your limit", body: "Winners and losers are judged against the most you can pay for a customer.", href: "/unit-economics", label: "Profit per order" },
+          ]}
+          preview={["Winners, ads still testing, and losers to turn off", "Hit rate by angle and by avatar", "Which strategist is finding winners", "Ads whose names cannot be read"]}
+        />
       </>
     );
   }

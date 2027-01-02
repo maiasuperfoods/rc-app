@@ -13,7 +13,7 @@ export function ConnectButton({ provider, auth, connected, needsReconnect, demo 
   const [extra, setExtra] = useState("");
   const [state, setState] = useState<"idle" | "saving" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
-  const label = needsReconnect ? "Reconnect" : connected ? "Replace key" : "Connect";
+  const label = needsReconnect ? "Reconnect" : connected ? (auth === "oauth" ? "Reconnect" : "Replace key") : auth === "key" ? "Add key" : "Connect";
   // Anthropic is a credential, not a feed: nothing syncs after saving it, so don't promise one.
   const isKeyOnly = provider === "anthropic";
 
