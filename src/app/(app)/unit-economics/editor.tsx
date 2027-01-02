@@ -6,6 +6,7 @@ import { FORMULAS, computeUnitEconomics, projectCashFlow, runwayMonths } from "@
 import type { CostInputs, Offer, OpexLine, Product, Sku, Upsell } from "@/lib/types";
 import { saveCostInputs, saveOffers, saveOpex, saveSkus, saveUpsells } from "@/app/actions";
 import { Plus, Trash2 } from "lucide-react";
+import { TryChange } from "./try-change";
 
 type Props = { skus: Sku[]; products: Product[]; costs: CostInputs; offers: Offer[]; upsells: Upsell[]; opex: OpexLine[]; monthRevenue: number; monthSpend: number; currency: string };
 
@@ -53,11 +54,12 @@ export function UnitEconomicsEditor(p: Props) {
 
   return (
     <div className="space-y-5">
+      <TryChange offers={offers} skus={skus} costs={costs} upsells={upsells} targetMargin={targetMargin} currency={p.currency} onAddOffer={(o) => setOffers((cur) => [...cur, o])} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="85% rule" value={ue.offers.length ? (ue.offers.every((o) => o.passesRule) ? "Pass" : `${ue.offers.filter((o) => !o.passesRule).length} failing`) : "—"} tone={ue.offers.length ? (ue.offers.every((o) => o.passesRule) ? "good" : "bad") : "neutral"} hint={`threshold ${fmtPct(costs.targetMarginRule)} gross margin`} formula={FORMULAS.grossMarginPct} />
-        <Stat label="Allowable NCPA" value={fmtMoney(ue.blended?.allowableCac, 2)} hint={`keeping ${fmtPct(targetMargin)} net margin`} formula={FORMULAS.allowableCac} />
-        <Stat label="Break-even CAC" value={fmtMoney(ue.blended?.breakEvenCac, 2)} hint="spend this and make nothing" formula={FORMULAS.breakEvenCac} />
-        <Stat label="Blended AOV" value={fmtMoney(ue.blended?.aov, 2)} hint="offers weighted equally until orders are synced" />
+        <Stat label="Most you can pay for a customer" value={fmtMoney(ue.blended?.allowableCac, 2)} hint={`keeping ${fmtPct(targetMargin)} net margin`} formula={FORMULAS.allowableCac} />
+        <Stat label="Break-even" value={fmtMoney(ue.blended?.breakEvenCac, 2)} hint="spend this and make nothing" formula={FORMULAS.breakEvenCac} />
+        <Stat label="Blended order value" value={fmtMoney(ue.blended?.aov, 2)} hint="offers weighted equally until orders are synced" />
       </div>
 
       <div className="flex items-center gap-2">

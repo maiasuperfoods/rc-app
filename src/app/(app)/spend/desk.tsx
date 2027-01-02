@@ -411,7 +411,7 @@ function TrackerTable({
             {rows.map((r) => {
               const sd = store[r.date];
               return (
-                <tr key={r.date} className={r.isToday ? "bg-gold-dim" : ""}>
+                <tr key={r.date} id={`day-${r.date}`} className={`scroll-mt-24 ${r.isToday ? "bg-gold-dim" : ""}`}>
                   <td className={`sticky left-0 z-10 whitespace-nowrap ${r.isToday ? "bg-gold-dim" : "bg-card"}`}>
                     <span className="text-mute">{r.weekday}</span> <span className={r.isFuture ? "text-dim" : "text-ink"}>{r.label}</span>
                     {r.isToday && <span className="ml-2 text-[10px] uppercase tracking-wider text-gold font-semibold">today</span>}

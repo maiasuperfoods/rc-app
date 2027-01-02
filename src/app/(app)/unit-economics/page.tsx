@@ -22,7 +22,7 @@ export default async function UnitEconomicsPage() {
   const monthSpend = daily.reduce((a, d) => a + d.adSpend, 0);
   return (
     <>
-      <PageHeader title="Unit Economics & Cash Flow" subtitle="Every number here traces to an input you can see. Hover any result for its formula. The 85% rule tests landed COGS against the offer price; allowable NCPA is what is left after everything else, minus your target profit." />
+      <PageHeader title="Profit per order" subtitle="What one order earns you, and so the most you can pay to win a customer. Every number traces to an input you can see below; hover a result for its formula." />
       <UnitEconomicsEditor skus={skus} products={products} costs={costs} offers={offers} upsells={upsells} opex={opex} monthRevenue={monthRevenue} monthSpend={monthSpend} currency={t.currency} />
     </>
   );

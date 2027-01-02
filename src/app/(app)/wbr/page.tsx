@@ -257,9 +257,14 @@ export default async function WbrPage({ searchParams }: { searchParams: Promise<
   const reasons = new Map<string, number>();
   for (const d of cs) for (const r of d.topReasons) reasons.set(r.reason, (reasons.get(r.reason) ?? 0) + r.count);
 
+  const brief = briefHeadline(m, p, allowable);
   return (
     <>
-      <PageHeader title="Weekly Business Review" subtitle={`Week of ${s.week.start} to ${s.week.end}, compared with ${s.week.prevStart} to ${s.week.prevEnd}. Business truth from Triple Whale; creative diagnostics live on the Creative page.`} />
+      <header className="max-w-3xl mb-4">
+        <div className="label text-gold-soft">Your weekly brief · {briefDay(s.week.start)} to {briefDay(s.week.end)}</div>
+        <h1 className="display text-3xl leading-9 md:text-4xl md:leading-[2.75rem] mt-2">{brief.headline}</h1>
+        <p className="text-dim text-sm mt-2">{brief.body}</p>
+      </header>
       <WbrTabs tab="week" openItems={openItems} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
@@ -274,7 +279,7 @@ export default async function WbrPage({ searchParams }: { searchParams: Promise<
                 <span><Change row={r} /> <span className="text-mute text-xs">on last week</span></span>
                 {r.status !== "none" && <Pill tone={chip.tone}>{chip.label}</Pill>}
               </div>
-              {id === "ncpa" && allowable != null && <div className="text-xs text-mute mt-1">allowable {fmtMoney(allowable)}</div>}
+              {id === "ncpa" && allowable != null && <div className="text-xs text-mute mt-1">your limit is {fmtMoney(allowable)}</div>}
             </div>
           );
         })}
@@ -282,7 +287,7 @@ export default async function WbrPage({ searchParams }: { searchParams: Promise<
 
       <section className="mb-6">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
-          <h2 className="title text-lg">Discuss on the call</h2>
+          <h2 className="title text-lg">Bring to your call</h2>
           <p className="text-xs text-mute">Only rows that missed a target or moved the wrong way. Write one line on cause and next step before the call.</p>
         </div>
         <div className="card">
@@ -425,4 +430,29 @@ function shift(s: string, n: number) {
   const d = new Date(s);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
+}
+
+const briefDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC", day: "numeric", month: "short" });
+
+/**
+ * The week in one line and two sentences, from three facts: did revenue grow, did new customers
+ * cost more than the limit, and was anything left after ads. Fixed wording per case, so the
+ * headline can always be traced to the figures under it.
+ */
+function briefHeadline(m: { revenue: number; newCustomers: number; ncpa: number; contributionMargin: number }, p: { revenue: number }, limit: number | null): { headline: string; body: string } {
+  const k = (n: number) => (Math.abs(n) >= 1000 ? `$${(n / 1000).toFixed(Math.abs(n) >= 100000 ? 0 : 1)}K` : `$${Math.round(n)}`);
+  const d = p.revenue > 0 ? (m.revenue - p.revenue) / p.revenue : null;
+  const up = d == null ? null : d >= 0;
+  const over = limit != null && m.newCustomers > 0 ? m.ncpa > limit : null;
+  const size = up == null ? "This week" : Math.abs(d!) < 0.03 ? "A flat week" : up ? "A bigger week" : "A smaller week";
+  const headline =
+    m.contributionMargin < 0 ? `${size}, and it lost money after ads.`
+    : over === true ? (up ? `${size}, bought at too high a price.` : `${size}, and customers cost too much.`)
+    : over === false ? (up ? `${size}, at a price you can afford.` : `${size}, but each customer still paid for itself.`)
+    : `${size}. Set your limit to judge what customers cost.`;
+  const rev = d == null ? `Revenue was ${k(m.revenue)}` : `Revenue ${up ? "rose" : "fell"} ${Math.abs(d * 100).toFixed(0)}% to ${k(m.revenue)}`;
+  const cust = m.newCustomers > 0 ? ` and you added ${Math.round(m.newCustomers).toLocaleString()} new customers.` : ".";
+  const cost = m.newCustomers > 0 ? (limit == null ? ` Each one cost $${Math.round(m.ncpa)}.` : over ? ` Each one cost $${Math.round(m.ncpa)}, which is $${Math.round(m.ncpa - limit)} more than your margins allow.` : ` Each one cost $${Math.round(m.ncpa)}, inside your $${Math.round(limit)} limit.`) : "";
+  const left = ` ${m.contributionMargin >= 0 ? `${k(m.contributionMargin)} was left after ads.` : `You were ${k(Math.abs(m.contributionMargin))} short after ads.`}`;
+  return { headline, body: rev + cust + cost + left };
 }

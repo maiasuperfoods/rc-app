@@ -28,7 +28,7 @@ export default async function ForecastPage() {
   const inputs = saved ?? applyActuals(defaultForecastInputs(start), actuals, { seedTargets: true });
   return (
     <>
-      <PageHeader title="Forecast" subtitle="Where your cash will be, week by week. Your store fills in how the business runs today; you tell it how much cash you have and where you want ad spend to go." />
+      <PageHeader title="Forecast and cash" subtitle="Where your cash will be, week by week. Your store fills in how the business runs today; you tell it how much cash you have and where you want ad spend to go." />
       <ForecastWorkbench initial={inputs} isNew={!saved} tenantName={t.name} actuals={actuals} canEdit={ctx.canEdit} />
     </>
   );

@@ -1,6 +1,6 @@
 import { getContext } from "@/lib/data";
-import { PageHeader } from "@/components/ui";
 import { SetupState } from "@/components/setup-state";
+import { TodayCall } from "./today-call";
 import { runForecast } from "@/lib/calc/forecast";
 import { buildTracker } from "@/lib/calc/spend-tracker";
 import { resolveAnthropicKey } from "@/lib/integrations/anthropic";
@@ -54,10 +54,7 @@ export default async function SpendPage() {
 
   return (
     <>
-      <PageHeader
-        title="Spending Tracker"
-        subtitle="Each morning, enter what you actually spent yesterday and the new-customer revenue it brought in. The targets come from your forecast; the colour tells you whether to push, hold or pull back."
-      />
+      <TodayCall tracker={tracker} result={result} today={today} currency={t.currency} />
       <SpendDesk
         tracker={tracker}
         store={store}

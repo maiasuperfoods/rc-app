@@ -1,5 +1,6 @@
 "use client";
 import { CashOverview } from "@/components/forecast/cash-chart";
+import { CashFlowView } from "@/components/forecast/cash-flow";
 import { useMemo, useState, useTransition } from "react";
 import { Card, Field, Pill, fmtMoney } from "@/components/ui";
 import { runForecast, runScenarios, type ForecastInputs, type ForecastResult, type LineInputs, type PoolInputs } from "@/lib/calc/forecast";
@@ -10,14 +11,14 @@ import { QuickSetup } from "./quick-setup";
 
 type Tab = "inputs" | "lines" | "cohorts" | "inventory" | "cash" | "monthly" | "scenarios" | "committed";
 const TABS: [Tab, string][] = [
-  ["inputs", "1 · Setup"],
-  ["lines", "2 · Lines weekly"],
-  ["cohorts", "3 · Cohort engine"],
-  ["inventory", "4 · Inventory & POs"],
-  ["cash", "5 · Cash flow weekly"],
-  ["monthly", "6 · Monthly summary"],
-  ["scenarios", "7 · Ramp scenarios"],
-  ["committed", "8 · Committed POs"],
+  ["inputs", "Plan setup"],
+  ["lines", "Lines by week"],
+  ["cohorts", "Repeat customers"],
+  ["inventory", "Stock and orders"],
+  ["cash", "Cash flow"],
+  ["monthly", "Monthly summary"],
+  ["scenarios", "What if I ramp"],
+  ["committed", "Committed orders"],
 ];
 
 const m0 = (n: number) => (Math.abs(n) < 0.5 ? "–" : n < 0 ? `(${fmtMoney(-n)})` : fmtMoney(n));
@@ -37,14 +38,14 @@ export function ForecastWorkbench({ initial, isNew, tenantName, actuals, canEdit
 
   return (
     <div className="space-y-4">
-      <CashOverview res={res} inp={inp} />
+      {tab === "cash" ? <CashFlowView res={res} inp={inp} /> : <CashOverview res={res} inp={inp} />}
 
       <div className="flex flex-wrap items-center gap-2">
         {TABS.map(([k, l]) => <button key={k} className={`btn ${tab === k ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab(k)}>{l}</button>)}
         <div className="flex-1" />
         {savedAt && <span className="text-xs text-mute">Saved {savedAt}</span>}
         {canEdit && isNew && !savedAt && <Pill tone="warn">starter inputs · not saved yet</Pill>}
-        {canEdit ? <button className="btn btn-primary" onClick={save} disabled={pending}>{pending ? "Saving…" : "Save model"}</button> : <Pill tone="mute">read-only · changes here are not saved</Pill>}
+        {canEdit ? <button className="btn btn-primary" onClick={save} disabled={pending}>{pending ? "Saving…" : "Save plan"}</button> : <Pill tone="mute">read-only · changes here are not saved</Pill>}
       </div>
 
       {tab === "inputs" && (
@@ -356,7 +357,7 @@ function CashTab({ res, inp }: { res: ForecastResult; inp: ForecastInputs }) {
     { label: "Card cashback received", values: c.map((x) => x.cashback), kind: "money" },
     { label: "Other cash out", values: [], kind: "section" },
     { label: "Inventory purchases (deposits + balances on new POs)", values: c.map((x) => -x.inventory), kind: "money" },
-    { label: "Committed supplier balances + freight (tab 8)", values: c.map((x) => -x.committed), kind: "money" },
+    { label: "Committed supplier balances + freight (Committed orders tab)", values: c.map((x) => -x.committed), kind: "money" },
     { label: "Fulfillment (3PL, paid as shipped)", values: c.map((x) => -x.fulfillment), kind: "money" },
     { label: "Fixed opex + hires (monthly amount spread by days)", values: c.map((x) => -x.fixedOpex), kind: "money" },
     { label: `Variable opex (${Math.round(inp.variableOpexRate * 100)}% of ad spend)`, values: c.map((x) => -x.variableOpex), kind: "money" },
@@ -368,9 +369,10 @@ function CashTab({ res, inp }: { res: ForecastResult; inp: ForecastInputs }) {
     { label: "PayPal reserve outstanding (cash you are owed)", values: c.map((x) => x.reserveOutstanding), kind: "money" },
   ];
   return (
-    <div className="space-y-3">
-      <WeekGrid res={res} rows={rows} firstCol={340} />
-    </div>
+    <details className="card">
+      <summary className="cursor-pointer px-5 py-3.5 text-sm text-dim">Every line, week by week · card float, reserves and payout timing</summary>
+      <div className="border-t border-line"><WeekGrid res={res} rows={rows} firstCol={340} /></div>
+    </details>
   );
 }
 
